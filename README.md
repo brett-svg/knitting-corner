@@ -70,6 +70,38 @@ Tests and demo mode run on saved Ravelry responses in `lib/__fixtures__/`. Refre
 
 Edit `lib/db/schema.ts`, run `npm run db:generate` to write a migration into `drizzle/`, commit it. It applies on the next deploy (or `npm run db:migrate` locally).
 
+## API for the iOS app
+
+The website keeps working off its session cookie. Native clients use the same
+signed token as a header instead:
+
+1. `POST /api/auth/signin` (or `/signup`) with `{ "email", "password", "token": true }`
+   → `{ user, token }`. No cookie is set.
+2. Send `Authorization: Bearer <token>` on every request, including `/api/files/…`
+   image and PDF URLs. A Bearer header that's present always wins over a cookie.
+3. Tokens last 30 days. `POST /api/auth/refresh` swaps a valid one for a fresh one.
+4. `403 "Password change required"` means the account has a temporary password:
+   `POST /api/auth/change-password` returns a new token to use from then on.
+
+Read endpoints (the write endpoints already existed):
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /api/me` | `{ user, stats }` |
+| `GET /api/yarns` | `{ yarns, locations }` |
+| `GET /api/yarns/:id` | `{ yarn, projects }` (projects using it) |
+| `GET /api/projects` · `/:id` | `{ projects }` · `{ project, yarns }` |
+| `GET /api/patterns` · `/:id` | `{ patterns }` · `{ pattern }` |
+| `GET /api/tools` | `{ needles, hooks, notions, locations }` |
+| `GET /api/locations` | `{ locations }`, each with its `yarns` |
+
+File URLs in responses (`imageUrl`, etc.) are relative paths; prefix them with the server's origin.
+
+`DELETE /api/me` with `{ "password" }` permanently deletes the account: every
+table row (via `ON DELETE CASCADE`) and every file under the user's folders in
+the bucket. The App Store requires this for apps with sign-up; the website
+exposes it at the bottom of `/whoami`.
+
 ## Status
 
 - ✅ App shell + design system (soft neutrals + rainbow gradient accents)

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireUser, serverError } from "@/lib/api";
+import { getProjects } from "@/lib/data";
 
 export const runtime = "nodejs";
 
@@ -64,6 +65,16 @@ export async function POST(req: Request) {
       return proj.id;
     });
     return NextResponse.json({ ok: true, id });
+  } catch (err) {
+    return serverError(err);
+  }
+}
+
+export async function GET() {
+  const { fail } = await requireUser();
+  if (fail) return fail;
+  try {
+    return NextResponse.json({ projects: await getProjects() });
   } catch (err) {
     return serverError(err);
   }

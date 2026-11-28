@@ -32,3 +32,10 @@ export async function verifySession(token: string): Promise<SessionUser | null> 
     return null;
   }
 }
+
+// Native clients (the iOS app) can't rely on the httpOnly cookie, so they send
+// the same signed session token as `Authorization: Bearer <token>`.
+export function bearerToken(authorization: string | null | undefined): string | null {
+  const m = /^Bearer\s+(\S+)\s*$/i.exec(authorization ?? "");
+  return m ? m[1] : null;
+}

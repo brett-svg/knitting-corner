@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { num, requireUser, serverError, str } from "@/lib/api";
+import { getHooks, getLocations, getNeedles, getNotions } from "@/lib/data";
 
 export const runtime = "nodejs";
 
@@ -74,6 +75,22 @@ export async function DELETE(req: Request) {
       .delete(table)
       .where(and(eq(table.id, id), eq(table.userId, user.id)));
     return NextResponse.json({ ok: true });
+  } catch (err) {
+    return serverError(err);
+  }
+}
+
+export async function GET() {
+  const { fail } = await requireUser();
+  if (fail) return fail;
+  try {
+    const [needles, hooks, notions, locations] = await Promise.all([
+      getNeedles(),
+      getHooks(),
+      getNotions(),
+      getLocations(),
+    ]);
+    return NextResponse.json({ needles, hooks, notions, locations });
   } catch (err) {
     return serverError(err);
   }

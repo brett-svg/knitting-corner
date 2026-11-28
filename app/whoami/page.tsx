@@ -4,6 +4,7 @@ import { db, hasDb, schema } from "@/lib/db";
 import { hasStorage } from "@/lib/storage";
 import { hasRavelry } from "@/lib/ravelry";
 import { RecomputeSwatchesButton } from "@/components/RecomputeSwatchesButton";
+import { DeleteAccountButton } from "@/components/DeleteAccountButton";
 
 export const dynamic = "force-dynamic";
 
@@ -70,6 +71,11 @@ export default async function WhoamiPage() {
           colorway-name keywords otherwise.
         </p>
         <RecomputeSwatchesButton />
+      </section>
+
+      <section className="card space-y-3 p-5">
+        <p className="text-xs uppercase tracking-wider text-muted">Account</p>
+        <DeleteAccountButton />
       </section>
     </div>
   );

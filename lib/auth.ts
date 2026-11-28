@@ -1,16 +1,23 @@
-// Email + password auth with a signed, httpOnly session cookie.
+// Email + password auth. The website keeps the signed session token in an
+// httpOnly cookie; native clients send the same token as a Bearer header.
 // Passwords: Node's built-in scrypt. Sessions: HS256 JWT via jose.
 // Server-only — middleware uses lib/auth-edge.ts instead.
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { eq } from "drizzle-orm";
 import { db, hasDb, schema } from "@/lib/db";
-import { COOKIE_NAME, signSession, verifySession, type SessionUser } from "@/lib/auth-edge";
+import {
+  bearerToken,
+  COOKIE_NAME,
+  signSession,
+  verifySession,
+  type SessionUser,
+} from "@/lib/auth-edge";
 
 const scrypt = promisify(scryptCb);
-const SESSION_DAYS = 30;
+export const SESSION_DAYS = 30;
 
 export type { SessionUser };
 
@@ -36,6 +43,11 @@ export function emailAllowed(email: string): boolean {
   return allowed.includes(email.toLowerCase());
 }
 
+// Token for native clients — same format and lifetime as the cookie.
+export async function issueToken(user: SessionUser): Promise<string> {
+  return signSession(user, SESSION_DAYS);
+}
+
 export async function setSessionCookie(user: SessionUser) {
   const token = await signSession(user, SESSION_DAYS);
   const store = await cookies();
@@ -53,11 +65,19 @@ export async function clearSessionCookie() {
   store.set(COOKIE_NAME, "", { path: "/", maxAge: 0 });
 }
 
-// Who is signed in, per the cookie. Null in demo mode (no DATABASE_URL).
+// True when the current request authenticated with a Bearer header (the app)
+// rather than the cookie (the website).
+export async function usingBearer(): Promise<boolean> {
+  return bearerToken((await headers()).get("authorization")) !== null;
+}
+
+// Who is signed in, per the Bearer header or else the cookie. A Bearer header
+// that's present wins outright — a bad one doesn't fall back to the cookie.
+// Null in demo mode (no DATABASE_URL).
 export async function getUser(): Promise<SessionUser | null> {
   if (!hasDb()) return null;
-  const store = await cookies();
-  const token = store.get(COOKIE_NAME)?.value;
+  const bearer = bearerToken((await headers()).get("authorization"));
+  const token = bearer ?? (await cookies()).get(COOKIE_NAME)?.value;
   if (!token) return null;
   return verifySession(token);
 }
@@ -100,4 +120,14 @@ export async function changePassword(
     .set({ passwordHash: await hashPassword(newPassword), mustChangePassword: false })
     .where(eq(schema.users.id, user.id));
   return { id: row.id, email: row.email, mustChangePassword: false };
+}
+
+// Permanently deletes the account after re-checking the password. Every
+// user-owned table cascades from `users`, so one delete clears the database;
+// stored files (photos, PDFs, covers) are removed by the caller afterwards.
+export async function deleteAccount(user: SessionUser, password: string): Promise<void> {
+  const row = await db().query.users.findFirst({ where: eq(schema.users.id, user.id) });
+  if (!row || !(await verifyPassword(password, row.passwordHash)))
+    throw new Error("Password is incorrect.");
+  await db().delete(schema.users).where(eq(schema.users.id, user.id));
 }

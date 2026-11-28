@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { requireUser, serverError } from "@/lib/api";
+import { notFound, requireUser, serverError } from "@/lib/api";
+import { getProject, getYarns } from "@/lib/data";
 
 export const runtime = "nodejs";
 
@@ -33,6 +34,23 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       .set(update)
       .where(and(eq(projects.id, id), eq(projects.userId, user.id)));
     return NextResponse.json({ ok: true });
+  } catch (err) {
+    return serverError(err);
+  }
+}
+
+// One project, plus the stash yarns allocated to it.
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { fail } = await requireUser();
+  if (fail) return fail;
+  const { id } = await params;
+  try {
+    const [project, yarns] = await Promise.all([getProject(id), getYarns()]);
+    if (!project) return notFound();
+    return NextResponse.json({
+      project,
+      yarns: yarns.filter((y) => project.yarnIds.includes(y.id)),
+    });
   } catch (err) {
     return serverError(err);
   }

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { requireUser, serverError } from "@/lib/api";
+import { notFound, requireUser, serverError } from "@/lib/api";
+import { getPattern } from "@/lib/data";
 import { deleteObject } from "@/lib/storage";
 
 export const runtime = "nodejs";
@@ -62,6 +63,19 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     // Best-effort cleanup of PDF + cover from storage
     await Promise.all([deleteObject(row?.pdfKey), deleteObject(row?.coverKey)]);
     return NextResponse.json({ ok: true });
+  } catch (err) {
+    return serverError(err);
+  }
+}
+
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { fail } = await requireUser();
+  if (fail) return fail;
+  const { id } = await params;
+  try {
+    const pattern = await getPattern(id);
+    if (!pattern) return notFound();
+    return NextResponse.json({ pattern });
   } catch (err) {
     return serverError(err);
   }

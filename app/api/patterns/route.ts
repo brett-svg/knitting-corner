@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db, schema } from "@/lib/db";
 import { requireUser, serverError } from "@/lib/api";
+import { getPatterns } from "@/lib/data";
 import { hasStorage, objectKey, putObject } from "@/lib/storage";
 
 export const runtime = "nodejs";
@@ -130,4 +131,14 @@ function numOrNull(v: FormDataEntryValue | null) {
   if (!s) return null;
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
+}
+
+export async function GET() {
+  const { fail } = await requireUser();
+  if (fail) return fail;
+  try {
+    return NextResponse.json({ patterns: await getPatterns() });
+  } catch (err) {
+    return serverError(err);
+  }
 }

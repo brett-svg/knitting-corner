@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { requireUser, serverError } from "@/lib/api";
+import { notFound, requireUser, serverError } from "@/lib/api";
+import { getProjectsUsingYarn, getYarn } from "@/lib/data";
 import { deleteObject } from "@/lib/storage";
 import { roundLabel } from "@/lib/yarn-label";
 
@@ -63,6 +64,20 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
       .returning({ imageKey: yarns.imageKey });
     if (row?.imageKey) await deleteObject(row.imageKey);
     return NextResponse.json({ ok: true });
+  } catch (err) {
+    return serverError(err);
+  }
+}
+
+// One yarn, plus the projects it's allocated to.
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { fail } = await requireUser();
+  if (fail) return fail;
+  const { id } = await params;
+  try {
+    const yarn = await getYarn(id);
+    if (!yarn) return notFound();
+    return NextResponse.json({ yarn, projects: await getProjectsUsingYarn(id) });
   } catch (err) {
     return serverError(err);
   }

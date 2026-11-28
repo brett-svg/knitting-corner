@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { COOKIE_NAME, verifySession } from "@/lib/auth-edge";
+import { bearerToken, COOKIE_NAME, verifySession } from "@/lib/auth-edge";
 
 const PUBLIC_PATHS = [/^\/login/, /^\/api\/auth\//];
 const CHANGE_PASSWORD_PATHS = [/^\/change-password$/, /^\/api\/auth\//, /^\/auth\/signout$/];
@@ -8,7 +8,10 @@ export async function middleware(request: NextRequest) {
   // No database configured? Run in demo mode — let everything through.
   if (!process.env.DATABASE_URL) return NextResponse.next();
 
-  const token = request.cookies.get(COOKIE_NAME)?.value;
+  // Same precedence as getUser(): the app's Bearer header, else the website's cookie.
+  const token =
+    bearerToken(request.headers.get("authorization")) ??
+    request.cookies.get(COOKIE_NAME)?.value;
   const user = token ? await verifySession(token) : null;
 
   const path = request.nextUrl.pathname;

@@ -4,6 +4,7 @@
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -37,8 +38,11 @@ function client(): S3Client {
 
 const bucket = () => process.env.S3_BUCKET!;
 
+export const OBJECT_KINDS = ["yarn-photos", "pattern-pdfs", "pattern-covers"] as const;
+type ObjectKind = (typeof OBJECT_KINDS)[number];
+
 // Keys are namespaced by owner: <kind>/<userId>/<uuid>.<ext>
-export function objectKey(kind: "yarn-photos" | "pattern-pdfs" | "pattern-covers", userId: string, ext: string) {
+export function objectKey(kind: ObjectKind, userId: string, ext: string) {
   return `${kind}/${userId}/${crypto.randomUUID()}.${ext.replace(/^\./, "")}`;
 }
 
@@ -77,6 +81,35 @@ export async function deleteObject(key: string | null | undefined) {
   } catch (err) {
     console.warn("[storage] delete failed:", key, err instanceof Error ? err.message : err);
   }
+}
+
+// Removes every file a user owns, by listing their folder under each kind —
+// that also catches files no row points at any more. Returns how many were
+// deleted. Throws if the bucket can't be listed or a delete fails.
+export async function deleteUserObjects(userId: string): Promise<number> {
+  if (!hasStorage()) return 0;
+  let deleted = 0;
+  for (const kind of OBJECT_KINDS) {
+    let token: string | undefined;
+    do {
+      const page = await client().send(
+        new ListObjectsV2Command({
+          Bucket: bucket(),
+          Prefix: `${kind}/${userId}/`,
+          ContinuationToken: token,
+        })
+      );
+      // One at a time: batch DeleteObjects trips checksum-header quirks on
+      // some S3-compatible stores, and this only runs on account deletion.
+      for (const o of page.Contents ?? []) {
+        if (!o.Key) continue;
+        await client().send(new DeleteObjectCommand({ Bucket: bucket(), Key: o.Key }));
+        deleted++;
+      }
+      token = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (token);
+  }
+  return deleted;
 }
 
 // URL the browser uses for a stored file.

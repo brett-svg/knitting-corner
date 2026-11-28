@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireUser, serverError } from "@/lib/api";
+import { getLocations, getYarns } from "@/lib/data";
 import { deleteObject, fileUrl, hasStorage, objectKey, putObject } from "@/lib/storage";
 import { gradientFromHex, pickSwatch } from "@/lib/swatch";
 import { sameYarn } from "@/lib/dedupe";
@@ -123,6 +124,18 @@ export async function POST(req: Request) {
   } catch (err) {
     // Don't leave the photo orphaned in the bucket.
     if (imageKey) await deleteObject(imageKey);
+    return serverError(err);
+  }
+}
+
+// The stash, newest first, plus the storage locations it can be filed under.
+export async function GET() {
+  const { fail } = await requireUser();
+  if (fail) return fail;
+  try {
+    const [yarns, locations] = await Promise.all([getYarns(), getLocations()]);
+    return NextResponse.json({ yarns, locations });
+  } catch (err) {
     return serverError(err);
   }
 }
