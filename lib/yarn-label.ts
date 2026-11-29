@@ -74,3 +74,34 @@ export function roundLabel<T extends Partial<YarnLabel>>(label: T): T {
   }
   return out;
 }
+
+const TEXT_FIELDS = [
+  "brand",
+  "product_line",
+  "fiber",
+  "weight_category",
+  "colorway",
+  "dye_lot",
+  "needle_size",
+  "swatch_hex",
+] as const;
+const NUMBER_FIELDS = ["yardage", "meters", "skein_weight_grams"] as const;
+
+// Validates a label sent by a client (e.g. one the iOS app read on-device).
+// Unknown keys are dropped, text is trimmed and capped, numbers must be finite
+// and non-negative. Returns null if the input isn't an object or has no brand
+// or product line to search Ravelry with.
+export function parseClientLabel(input: unknown): YarnLabel | null {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const src = input as Record<string, unknown>;
+  const out = {} as YarnLabel;
+  for (const k of TEXT_FIELDS) {
+    const v = src[k];
+    out[k] = typeof v === "string" && v.trim() ? v.trim().slice(0, 200) : null;
+  }
+  for (const k of NUMBER_FIELDS) {
+    const n = Number(src[k]);
+    out[k] = src[k] != null && src[k] !== "" && Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+  }
+  return out.brand || out.product_line ? out : null;
+}

@@ -97,6 +97,12 @@ Read endpoints (the write endpoints already existed):
 
 File URLs in responses (`imageUrl`, etc.) are relative paths; prefix them with the server's origin.
 
+`POST /api/ravelry/resolve` with `{ "label": { brand, product_line, … } }` runs only the
+Ravelry-matching step of a scan and returns `{ label, ravelry }` in the same shape as
+`/api/scan-yarn-label`. The app uses it after reading a label on-device, so no photo is
+sent. It needs a brand or product line (400 otherwise); without Ravelry credentials it
+returns the label unchanged with `matchedBy: "none"`.
+
 `DELETE /api/me` with `{ "password" }` permanently deletes the account: every
 table row (via `ON DELETE CASCADE`) and every file under the user's folders in
 the bucket. The App Store requires this for apps with sign-up; the website
