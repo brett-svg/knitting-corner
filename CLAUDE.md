@@ -1,0 +1,36 @@
+# knitting-corner
+
+Monorepo for Knitting Corner:
+- Repo root: the Next.js web app and backend API (deployed to Railway). See README.md.
+- `ios/`: the native iPhone app "Knit Corner" (Swift + SwiftUI). This is the main focus of work in this folder.
+
+The iOS app talks to the same backend. The API contract (Bearer-token auth, endpoints, file URLs)
+is documented in README.md under "API for the iOS app". When the iOS app needs a backend change,
+make it in the web code here and keep that README section current.
+
+First app for its developer: explain non-obvious Apple concepts briefly when introducing them.
+
+@~/.claude/standards/apple-dev.md
+
+## iOS project specifics
+- Project: `ios/KnitCorner/KnitCorner.xcodeproj` (Xcode 27 text-format `project.xcproj`).
+  Folders are synchronized groups: new files under `ios/KnitCorner/KnitCorner/` join the app target automatically.
+- Scheme `KnitCorner`. Targets: `KnitCorner` (app), `KnitCornerTests` (Swift Testing), `KnitCornerUITests` (XCTest UI).
+- Bundle ID `com.brettmeadors.KnitCorner`; display name "Knit Corner".
+- Deployment target: iOS 26.0, iPhone only. Swift 6, strict concurrency `complete`, default actor isolation MainActor.
+- Simulator for verification: iPhone 18 Pro on iOS 27.2 (newest installed runtime as of 2026-11-28).
+- Backend: production `https://knit.meadors.io` (Railway project "gallant-enthusiasm", service
+  "knitting-corner"). Set in `APIClient.productionBaseURL`.
+- Auth: `AuthModel` (environment object) owns sign-in state; the token lives in the Keychain via
+  `KeychainTokenStore`. Screens call `auth.api` and pass errors to `auth.handle(_:)` so a 401 signs out.
+- Navigation: `MainTabView` has five tabs (Home, Stash, Projects, Patterns, Tools). The web app's
+  Labels page belongs under Tools. Each tab root owns its `NavigationStack` and adds
+  `.toolbar { AccountToolbarItem() }` for the account sheet.
+- Launch arguments (DEBUG only): `-resetSession` starts signed out; `-uiTestSignedIn` starts signed in
+  against canned data in `App/UITestSupport.swift`. Use it for UI tests and screenshots of signed-in
+  screens, and extend its replies as new endpoints are used.
+- Contrast: iOS's default gray for list section headers and `LabeledContent` values falls just under
+  4.5:1 and fails the audit. Use `SectionHeader("…")` and `ValueRow` instead. Error messages use `ErrorRow`.
+  Don't use a disabled button as validation; keep it tappable and say what's missing.
+- Don't hang `.task`/`.onAppear` on a `Group` that switches content. It re-runs for every child.
+- No local persistence chosen yet (template created with Storage: None); data comes from the backend API.

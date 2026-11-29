@@ -1,0 +1,144 @@
+import SwiftUI
+
+/// Sign in to an existing account, or create one.
+struct SignInView: View {
+    enum Mode: String, CaseIterable, Identifiable {
+        case signIn = "Sign In"
+        case createAccount = "Create Account"
+        var id: Self { self }
+    }
+
+    private enum Field { case email, password }
+
+    @Environment(AuthModel.self) private var auth
+    @State private var mode = Mode.signIn
+    @State private var email = ""
+    @State private var password = ""
+    @State private var isWorking = false
+    @State private var errorMessage: String?
+    @FocusState private var focus: Field?
+
+    /// What's missing from the form, or nil when it's ready to send. The button stays tappable
+    /// and shows this instead of sitting grayed out with no explanation.
+    private var problem: String? {
+        if !email.contains("@") { return String(localized: "Enter your email address.") }
+        if password.isEmpty { return String(localized: "Enter your password.") }
+        if mode == .createAccount && password.count < 8 {
+            return String(localized: "Use at least 8 characters for your password.")
+        }
+        return nil
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    BrandHeader()
+                }
+                .listRowBackground(Color.clear)
+
+                Section {
+                    Picker("Mode", selection: $mode) {
+                        ForEach(Mode.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+
+                Section {
+                    TextField("Email", text: $email)
+                        .textContentType(.username)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($focus, equals: .email)
+                        .submitLabel(.next)
+                        .onSubmit { focus = .password }
+
+                    SecureField("Password", text: $password)
+                        .textContentType(mode == .signIn ? .password : .newPassword)
+                        .focused($focus, equals: .password)
+                        .submitLabel(.go)
+                        .onSubmit(submit)
+                } footer: {
+                    if mode == .createAccount {
+                        Text("Use at least 8 characters.")
+                    }
+                }
+
+                if let errorMessage {
+                    Section {
+                        ErrorRow(message: errorMessage)
+                    }
+                }
+
+                Section {
+                    Button(action: submit) {
+                        HStack {
+                            Spacer()
+                            if isWorking { ProgressView().padding(.trailing, 4) }
+                            Text(LocalizedStringKey(mode.rawValue)).bold()
+                            Spacer()
+                        }
+                    }
+                    .disabled(isWorking)
+                    .accessibilityIdentifier("submit")
+                }
+            }
+            .onChange(of: mode) { errorMessage = nil }
+        }
+    }
+
+    private func submit() {
+        guard !isWorking else { return }
+        if let problem {
+            errorMessage = problem
+            return
+        }
+        focus = nil
+        isWorking = true
+        errorMessage = nil
+        Task {
+            defer { isWorking = false }
+            do {
+                switch mode {
+                case .signIn: try await auth.signIn(email: email, password: password)
+                case .createAccount: try await auth.signUp(email: email, password: password)
+                }
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+}
+
+/// App name and tagline in the brand gradient.
+private struct BrandHeader: View {
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "circle.hexagongrid.fill")
+                .font(.system(size: 56))
+                .foregroundStyle(Brand.gradient)
+                .accessibilityHidden(true)
+            Text("Knit Corner")
+                .font(.largeTitle.bold())
+            Text("Your yarn, patterns, and projects in one place.")
+                .font(.subheadline)
+                // .secondary is about 3:1 on the grouped background; this keeps a softer
+                // look while staying above the 4.5:1 minimum in light and dark.
+                .foregroundStyle(.primary.opacity(0.75))
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+#Preview {
+    SignInView()
+        .environment(AuthModel(tokens: InMemoryTokenStore()))
+}

@@ -8,3 +8,6 @@ out
 .vercel
 next-env.d.ts
 tsconfig.tsbuildinfo
+
+# Local agent/build-tool state (machine-specific paths and simulator IDs)
+.mobilebuildmcp/

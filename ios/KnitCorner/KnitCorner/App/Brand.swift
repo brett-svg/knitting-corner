@@ -1,0 +1,13 @@
+import SwiftUI
+
+/// Brand colors from UI.md. Use them for accents (icons, progress, highlights), never behind text.
+enum Brand {
+    /// The signature pink → lavender → blue gradient.
+    static let gradient = LinearGradient(
+        colors: [Color(red: 1.0, green: 0.478, blue: 0.851),   // #FF7AD9
+                 Color(red: 0.753, green: 0.518, blue: 0.988), // #C084FC
+                 Color(red: 0.376, green: 0.647, blue: 0.980)], // #60A5FA
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+    )
+}

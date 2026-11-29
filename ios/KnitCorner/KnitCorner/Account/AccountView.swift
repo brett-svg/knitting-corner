@@ -1,0 +1,52 @@
+import SwiftUI
+
+/// Account details and sign-out, opened from the profile button on every tab.
+struct AccountView: View {
+    @Environment(AuthModel.self) private var auth
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let email = auth.signedInUser?.email {
+                    Section {
+                        ValueRow(title: "Email") { Text(email) }
+                    }
+                }
+                Section {
+                    Button("Sign Out", role: .destructive) {
+                        dismiss()
+                        auth.signOut()
+                    }
+                }
+            }
+            .navigationTitle("Account")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", systemImage: "checkmark") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+/// The profile button that opens `AccountView`. Add it to each tab's root toolbar.
+struct AccountToolbarItem: ToolbarContent {
+    @State private var isShowingAccount = false
+
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button("Account", systemImage: "person.crop.circle") {
+                isShowingAccount = true
+            }
+            .sheet(isPresented: $isShowingAccount) {
+                AccountView()
+            }
+        }
+    }
+}
+
+#Preview {
+    AccountView().environment(AuthModel(tokens: InMemoryTokenStore()))
+}
