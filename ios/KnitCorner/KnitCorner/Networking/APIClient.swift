@@ -50,6 +50,28 @@ final class APIClient {
         try await send("GET", "api/me")
     }
 
+    func yarns() async throws -> YarnsResponse {
+        try await send("GET", "api/yarns")
+    }
+
+    func yarn(id: String) async throws -> YarnDetailResponse {
+        try await send("GET", "api/yarns/\(id)")
+    }
+
+    /// A request for a private file (e.g. a yarn photo) with the Bearer token attached.
+    /// `path` is the relative URL the server returns, like `/api/files/…`.
+    /// The files never change, so a cached copy is always good.
+    func fileRequest(path: String?) -> URLRequest? {
+        guard let path, !path.isEmpty else { return nil }
+        let trimmed = path.hasPrefix("/") ? String(path.dropFirst()) : path
+        var request = URLRequest(url: baseURL.appending(path: trimmed))
+        request.cachePolicy = .returnCacheDataElseLoad
+        if let token {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        return request
+    }
+
     // MARK: Plumbing
 
     private struct NoBody: Encodable {}

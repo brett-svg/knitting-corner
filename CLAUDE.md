@@ -17,7 +17,7 @@ First app for its developer: explain non-obvious Apple concepts briefly when int
   Folders are synchronized groups: new files under `ios/KnitCorner/KnitCorner/` join the app target automatically.
 - Scheme `KnitCorner`. Targets: `KnitCorner` (app), `KnitCornerTests` (Swift Testing), `KnitCornerUITests` (XCTest UI).
 - Bundle ID `com.brettmeadors.KnitCorner`; display name "Knit Corner".
-- Deployment target: iOS 26.0, iPhone only. Swift 6, strict concurrency `complete`, default actor isolation MainActor.
+- Deployment target: iOS 27.0, iPhone only (raised from 26 on 2026-11-28 for on-device image AI, AsyncImage auth+caching, SwiftData sectioned queries). All users have Apple Intelligence-capable iPhones. Swift 6, strict concurrency `complete`, default actor isolation MainActor.
 - Simulator for verification: iPhone 18 Pro on iOS 27.2 (newest installed runtime as of 2026-11-28).
 - Backend: production `https://knit.meadors.io` (Railway project "gallant-enthusiasm", service
   "knitting-corner"). Set in `APIClient.productionBaseURL`.
@@ -33,4 +33,14 @@ First app for its developer: explain non-obvious Apple concepts briefly when int
   4.5:1 and fails the audit. Use `SectionHeader("…")` and `ValueRow` instead. Error messages use `ErrorRow`.
   Don't use a disabled button as validation; keep it tappable and say what's missing.
 - Don't hang `.task`/`.onAppear` on a `Group` that switches content. It re-runs for every child.
-- No local persistence chosen yet (template created with Storage: None); data comes from the backend API.
+- Offline cache: SwiftData. `StashYarn` (`@Model`) mirrors the server; `StashSync.apply` upserts and deletes
+  on each refresh; `RootView` wipes it plus the image cache on sign-out. Screens read through `Query`.
+  For runtime-changeable grouping, store a plain `Query<…, SectionedResults<…>>` (the `@Query` macro
+  needs a fixed `sectionBy:`). See `StashResults`.
+- Private images: `AsyncImage(request: auth.api.fileRequest(path:))`; `MainTabView` installs the
+  disk-cached `ImageSession.shared` via `.asyncImageURLSession`.
+- UI tests: use `app.auditAccessibility()` (AuditHelpers.swift), not `performAccessibilityAudit()`. It logs
+  "AUDIT-ISSUE" lines with the element's label and frame. Audit screens at rest, before scrolling.
+  Attach screenshots with `XCTAttachment` and review them exported from the .xcresult.
+- Text in grids or custom list rows: add `.fixedSize(horizontal: false, vertical: true)` if the audit reports "Text clipped".
+  Prefer an `HStack` icon+text over `Label` in tight rows.

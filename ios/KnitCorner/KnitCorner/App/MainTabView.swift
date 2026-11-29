@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// The five top-level sections. The web app's Labels page lives under Tools, next to storage locations.
@@ -34,10 +35,13 @@ struct MainTabView: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        // Every AsyncImage in the app shares one disk-cached session (see ImageSession).
+        .asyncImageURLSession(ImageSession.shared)
     }
 }
 
 #Preview {
     MainTabView(user: User(id: "preview", email: "knitter@example.com"))
         .environment(AuthModel(tokens: InMemoryTokenStore()))
+        .modelContainer(for: StashYarn.self, inMemory: true)
 }

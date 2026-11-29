@@ -1,0 +1,120 @@
+import SwiftData
+import SwiftUI
+
+/// The yarns matching the current filter, shown as a photo grid or a color palette.
+///
+/// The `@Query` is built in `init` from the filter, so changing a filter rebuilds the query.
+/// It reads the on-device copy, so this works offline and updates live after a refresh.
+struct StashResults: View {
+    let filter: StashFilter
+    let layout: StashLayout
+    let zoom: Namespace.ID
+
+    /// Stored as a plain `Query` rather than with the `@Query` macro, because the macro needs a
+    /// fixed `sectionBy:` and grouping here changes at runtime. SwiftUI still keeps it live.
+    private let query: Query<StashYarn, SectionedResults<StashYarn, String>>
+    private var sections: SectionedResults<StashYarn, String> { query.wrappedValue }
+
+    init(filter: StashFilter, layout: StashLayout, zoom: Namespace.ID) {
+        self.filter = filter
+        self.layout = layout
+        self.zoom = zoom
+        query = Query(filter: filter.predicate, sort: filter.sortDescriptors,
+                       animation: .default, sectionBy: filter.grouping.sectionKey)
+    }
+
+    var body: some View {
+        if sections.isEmpty {
+            emptyState
+        } else {
+            switch layout {
+            case .grid: grid
+            case .palette: palette
+            }
+        }
+    }
+
+    // MARK: Grid
+
+    private var grid: some View {
+        LazyVStack(alignment: .leading, spacing: 24, pinnedViews: .sectionHeaders) {
+            ForEach(sections) { section in
+                Section {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 16)], spacing: 20) {
+                        ForEach(section) { yarn in
+                            NavigationLink(value: yarn.id) {
+                                YarnCard(yarn: yarn)
+                            }
+                            .buttonStyle(.plain)
+                            .matchedTransitionSource(id: yarn.id, in: zoom)
+                        }
+                    }
+                } header: {
+                    if filter.grouping != .none {
+                        sectionHeader(section.title, yarns: Array(section))
+                    }
+                }
+            }
+        }
+        .padding(.horizontal)
+    }
+
+    private func sectionHeader(_ key: String, yarns: [StashYarn]) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(SectionTitle.display(key, grouping: filter.grouping))
+                .font(.title3.bold())
+            Spacer()
+            Text(Self.summary(yarns))
+                .font(.subheadline.monospacedDigit())
+                .foregroundStyle(Color.primary.opacity(0.75))
+        }
+        .padding(.vertical, 8)
+        .background(Color(.systemBackground).opacity(0.95))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    // MARK: Palette
+
+    /// Every yarn as a color dot, ordered around the color wheel, ignoring grouping and sort.
+    private var palette: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 64), spacing: 12)], spacing: 12) {
+            ForEach(sections.flatMap { $0 }.sorted { $0.hue < $1.hue }) { yarn in
+                NavigationLink(value: yarn.id) {
+                    YarnPhoto(path: nil, swatchHexes: yarn.swatchHexes)
+                        .aspectRatio(1, contentMode: .fit)
+                        .clipShape(.circle)
+                        .overlay { Circle().strokeBorder(.primary.opacity(0.1)) }
+                }
+                .buttonStyle(.plain)
+                .matchedTransitionSource(id: yarn.id, in: zoom)
+                .accessibilityLabel([yarn.title, yarn.colorway].filter { !$0.isEmpty }.joined(separator: ", "))
+            }
+        }
+        .padding(.horizontal)
+    }
+
+    // MARK: Empty
+
+    @ViewBuilder private var emptyState: some View {
+        if filter.isFiltering {
+            ContentUnavailableView.search(text: filter.search)
+                .padding(.top, 40)
+        } else {
+            ContentUnavailableView {
+                Label("No Yarn Yet", systemImage: "basket")
+            } description: {
+                Text("Yarn you add on the website or by scanning a label shows up here.")
+            }
+            .padding(.top, 40)
+        }
+    }
+
+    // MARK: Helpers
+
+    static func summary(_ yarns: [StashYarn]) -> String {
+        let skeins = yarns.reduce(0) { $0 + $1.skeins }
+        let yards = yarns.reduce(0) { $0 + $1.totalYardage }
+        return "\(Plural.skeins(skeins)) · " + String(localized: "\(yards.formatted()) yd")
+    }
+}

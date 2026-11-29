@@ -22,13 +22,13 @@ final class MainTabUITests: XCTestCase {
 
         // Home loads stats through the (fake) API, proving the token is sent.
         XCTAssertTrue(app.staticTexts["Skeins, 42"].waitForExistence(timeout: 5))
-        try app.performAccessibilityAudit()
+        try app.auditAccessibility()
 
         for (tab, title) in [("Stash", "Stash"), ("Projects", "Projects"),
                              ("Patterns", "Patterns"), ("Tools", "Tools")] {
             tabBar.buttons[tab].tap()
             XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5), "\(tab) didn't open")
-            try app.performAccessibilityAudit()
+            try app.auditAccessibility()
         }
     }
 

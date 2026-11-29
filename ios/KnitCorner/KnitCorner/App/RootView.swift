@@ -1,8 +1,10 @@
+import SwiftData
 import SwiftUI
 
 /// Chooses the top-level screen from the sign-in state.
 struct RootView: View {
     @Environment(AuthModel.self) private var auth
+    @Environment(\.modelContext) private var context
 
     var body: some View {
         // A ZStack (not a Group) so `.task` attaches once to this container. On a Group it would
@@ -30,5 +32,12 @@ struct RootView: View {
             }
         }
         .task { await auth.restore() }
+        .onChange(of: auth.phase) { _, phase in
+            // Nothing of the previous account stays on the phone after sign-out.
+            if phase == .signedOut {
+                try? StashSync.wipe(context)
+                ImageSession.shared.configuration.urlCache?.removeAllCachedResponses()
+            }
+        }
     }
 }
