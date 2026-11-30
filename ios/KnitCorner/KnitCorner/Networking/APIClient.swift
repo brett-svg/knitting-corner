@@ -96,7 +96,7 @@ final class APIClient {
     // MARK: Editing yarn
 
     /// Sends only the fields that changed, so an edit never overwrites something it didn't touch.
-    func updateYarn(id: String, _ patch: YarnPatch) async throws {
+    func updateYarn(id: String, _ patch: FieldPatch) async throws {
         let _: OKResponse = try await send("PATCH", "api/yarns/\(id)", body: patch)
     }
 
@@ -120,14 +120,60 @@ final class APIClient {
 
     // MARK: Plumbing
 
-    private struct NoBody: Encodable {}
-    private struct OKResponse: Decodable { let ok: Bool }
+    // Internal (not private) so each feature can keep its endpoints in its own
+    // `extension APIClient` file, next to the screens that use them.
 
-    private func send<Response: Decodable>(_ method: String, _ path: String) async throws -> Response {
+    private struct NoBody: Encodable {}
+    struct OKResponse: Decodable { let ok: Bool }
+
+    func send<Response: Decodable>(_ method: String, _ path: String) async throws -> Response {
         try await send(method, path, body: Optional<NoBody>.none)
     }
 
-    private func send<Body: Encodable, Response: Decodable>(
+    /// For endpoints that reply `{ "ok": true }`.
+    func sendExpectingOK<Body: Encodable>(_ method: String, _ path: String, body: Body?) async throws {
+        let _: OKResponse = try await send(method, path, body: body)
+    }
+
+    func sendExpectingOK(_ method: String, _ path: String) async throws {
+        let _: OKResponse = try await send(method, path)
+    }
+
+    /// Sends `multipart/form-data` (file uploads) and decodes the JSON reply.
+    func sendMultipart<Response: Decodable>(_ path: String, form: MultipartForm) async throws -> Response {
+        var request = authorizedRequest("POST", path)
+        request.setValue("multipart/form-data; boundary=\(form.boundary)", forHTTPHeaderField: "Content-Type")
+        request.httpBody = form.encoded()
+        let (data, http) = try await perform(request, label: "POST /\(path)")
+        guard (200..<300).contains(http.statusCode) else { throw Self.error(status: http.statusCode, data: data) }
+        return try decode(Response.self, from: data, context: "POST /\(path)")
+    }
+
+    /// Fetches raw bytes (a PDF, say) with the token attached. `path` may start with "/".
+    func downloadData(path: String) async throws -> Data {
+        try await rawData(authorizedRequest("GET", trimmedPath(path)))
+    }
+
+    /// POSTs JSON and returns the raw reply (e.g. a generated PDF).
+    func downloadData<Body: Encodable>(posting body: Body, to path: String) async throws -> Data {
+        var request = authorizedRequest("POST", trimmedPath(path))
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(body)
+        return try await rawData(request)
+    }
+
+    private func trimmedPath(_ path: String) -> String {
+        path.hasPrefix("/") ? String(path.dropFirst()) : path
+    }
+
+    private func rawData(_ request: URLRequest) async throws -> Data {
+        let label = "\(request.httpMethod ?? "GET") \(request.url?.path() ?? "")"
+        let (data, http) = try await perform(request, label: label)
+        guard (200..<300).contains(http.statusCode) else { throw Self.error(status: http.statusCode, data: data) }
+        return data
+    }
+
+    func send<Body: Encodable, Response: Decodable>(
         _ method: String, _ path: String, body: Body?
     ) async throws -> Response {
         let (data, http) = try await exchange(method, path, body: body)
@@ -151,26 +197,40 @@ final class APIClient {
     private func exchange<Body: Encodable>(
         _ method: String, _ path: String, body: Body?
     ) async throws -> (Data, HTTPURLResponse) {
-        var request = URLRequest(url: baseURL.appending(path: path))
+        var request = authorizedRequest(method, path)
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(body)
+        }
+        return try await perform(request, label: "\(method) /\(path)")
+    }
+
+    /// `path` may carry a query string ("api/x?id=1"); it's split off so it isn't percent-encoded.
+    private func authorizedRequest(_ method: String, _ path: String) -> URLRequest {
+        let parts = path.split(separator: "?", maxSplits: 1)
+        var url = baseURL.appending(path: String(parts.first ?? ""))
+        if parts.count == 2, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+            components.percentEncodedQuery = String(parts[1])
+            url = components.url ?? url
+        }
+        var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let token {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
-        if let body {
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONEncoder().encode(body)
-        }
+        return request
+    }
 
+    private func perform(_ request: URLRequest, label: String) async throws -> (Data, HTTPURLResponse) {
         let data: Data
         let response: URLResponse
         do {
             (data, response) = try await transport(request)
         } catch let error as URLError {
-            logger.error("\(method) /\(path) failed: \(error.code.rawValue)")
+            logger.error("\(label) failed: \(error.code.rawValue)")
             throw APIError.network(error.code)
         }
-
         guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
         return (data, http)
     }

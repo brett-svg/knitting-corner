@@ -37,6 +37,7 @@ struct RootView: View {
             if phase == .signedOut {
                 try? StashSync.wipe(context)
                 ImageSession.shared.configuration.urlCache?.removeAllCachedResponses()
+                PatternPDFCache.removeAll()
             }
         }
     }

@@ -35,6 +35,14 @@ struct MainTabView: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        #if DEBUG
+        // Screenshots: `-startTab projects` opens on that tab (launch arguments land in UserDefaults).
+        .onAppear {
+            if let raw = UserDefaults.standard.string(forKey: "startTab"), let tab = AppTab(rawValue: raw) {
+                selection = tab
+            }
+        }
+        #endif
         // Every AsyncImage in the app shares one disk-cached session (see ImageSession).
         .asyncImageURLSession(ImageSession.shared)
     }

@@ -57,5 +57,18 @@ First app for its developer: explain non-obvious Apple concepts briefly when int
   `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`. Each has an `IconPreview-<Name>` image for the
   picker (Account → App Icon, `AppIconPicker.swift`). Adding one means updating all three.
 - Sign-up is invite-only (see README "Invite-only sign-up"); the Create Account form has an invite code field.
+- Tabs: Projects (`ProjectStore`, `ProjectDetailView`, `StashYarnPicker`), Patterns (`PatternStore`, PDF via
+  `PatternPDFView` + `PatternPDFCache`, add-from-PDF in `PatternEditSheet`), Tools (`ToolStore`; needles,
+  hooks, notions, bins, bin labels), Home (dashboard). Each feature keeps its endpoints in an
+  `extension APIClient` file (`ProjectsAPI.swift` etc.) using `send`/`sendExpectingOK`/`sendMultipart`.
+  The `-uiTestSignedIn` fakes for them are in `App/UITestSupport+Library.swift`.
+- Testing (fast first; every command has a hard time cap so a hang ends quickly):
+  - `ios/scripts/test-unit.sh`: unit tests, ~10 s. The default check after logic changes.
+  - `ios/scripts/screens.sh [light|dark] [xxxl]`: screenshots of each tab in sample-data mode
+    (`-startTab <tab>`), ~5 s a screen, into `ios/screens/`. The default visual check.
+  - `ios/scripts/test-ui.sh <Suite>`: one UI test suite, 60 s per test. Run `all` only before an App Store submission.
+  - Vision text recognition never answers in the simulator: Vision tests are skipped there, and app code
+    wraps Vision and on-device model calls in `Deadline.run` so a stall can't hang a screen.
+  - When hosting unit tests the app shows a blank window (no network, no Keychain), which keeps runs fast.
 - Text in grids or custom list rows: add `.fixedSize(horizontal: false, vertical: true)` if the audit reports "Text clipped".
   Prefer an `HStack` icon+text over `Label` in tight rows.

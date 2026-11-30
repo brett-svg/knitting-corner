@@ -4,7 +4,7 @@ import Testing
 @testable import KnitCorner
 
 @MainActor
-struct YarnPatchTests {
+struct FieldPatchTests {
     private func draft() -> LabelDraft {
         var d = LabelDraft()
         d.brand = "Cascade"; d.productLine = "220"; d.colorway = "Sage"; d.fiber = "Wool"
@@ -42,7 +42,7 @@ struct YarnPatchTests {
     }
 
     @Test func encodesNullsExplicitly() throws {
-        var patch = YarnPatch()
+        var patch = FieldPatch()
         patch.set("colorway", .text("Moss"))
         patch.set("yardage", .null)
         patch.set("skeins", .number(2))
@@ -72,7 +72,7 @@ struct YarnPatchTests {
 struct YarnEditAPITests {
     @Test func updateSendsAPatchWithOnlyTheChangedKeys() async throws {
         let stub = StubTransport(["/api/yarns/y1": .init(status: 200, json: #"{"ok":true}"#)])
-        var patch = YarnPatch()
+        var patch = FieldPatch()
         patch.set("colorway", .text("Moss"))
         try await stub.client(token: "t").updateYarn(id: "y1", patch)
 

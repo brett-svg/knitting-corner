@@ -29,7 +29,7 @@ enum UITestSupport {
 
     /// The fake stash. Edits and deletes change it for the rest of the run, so a test sees them
     /// survive a refresh. `Mutex` makes it safe to touch from the transport, which runs off the main actor.
-    nonisolated private static let stash = Mutex<[YarnDTO]>(
+    nonisolated static let stash = Mutex<[YarnDTO]>(
         yarns.compactMap { try? JSONDecoder().decode(YarnDTO.self, from: Data($0.utf8)) })
     nonisolated private static let locations = [StorageLocationDTO(id: "b1", name: "Bin A"),
                                                 StorageLocationDTO(id: "b2", name: "Closet shelf")]
@@ -144,7 +144,7 @@ enum UITestSupport {
 
     private static let fakeServer: APIClient.Transport = { request in
         let path = request.url?.path() ?? ""
-        if let (status, body) = stashReply(to: request, path: path) {
+        if let (status, body) = stashReply(to: request, path: path) ?? libraryReply(to: request, path: path) {
             guard let url = request.url,
                   let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)
             else { throw URLError(.badURL) }
