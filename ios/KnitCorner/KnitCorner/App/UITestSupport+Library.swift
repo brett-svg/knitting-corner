@@ -58,6 +58,7 @@ extension UITestSupport {
         ProjectDTO(id: id, name: name, status: status, progress: progress, yarnIds: yarn,
                    hero: gradient(hero), updatedAt: "2026-11-20", recipient: recipient, giftDate: gift,
                    finishedAt: finished, patternId: pattern?.0, patternName: pattern?.1,
+                   patternYardage: id == "p1" ? 800 : nil,
                    notes: id == "p1" ? "Knitting the medium. Sleeves are a bit long; take out an inch." : nil)
     }
 
@@ -316,7 +317,8 @@ private extension ProjectDTO {
     nonisolated func with(yarnIds ids: [String]) -> ProjectDTO {
         ProjectDTO(id: id, name: name, status: status, progress: progress, yarnIds: ids, hero: hero,
                    updatedAt: updatedAt, recipient: recipient, giftDate: giftDate, finishedAt: finishedAt,
-                   patternId: patternId, patternName: patternName, notes: notes, imageUrl: imageUrl)
+                   patternId: patternId, patternName: patternName, patternYardage: patternYardage, notes: notes,
+                   imageUrl: imageUrl)
     }
 
     nonisolated func applying(_ f: [String: Any], patternName newPatternName: String?) -> ProjectDTO {
@@ -330,6 +332,7 @@ private extension ProjectDTO {
             giftDate: text("giftDate", giftDate),
             finishedAt: newStatus == .completed && status != .completed ? "2026-11-29" : finishedAt,
             patternId: text("patternId", patternId), patternName: patternChanged ? newPatternName : patternName,
+            patternYardage: patternChanged ? nil : patternYardage,
             notes: text("notes", notes), imageUrl: imageUrl)
     }
 }

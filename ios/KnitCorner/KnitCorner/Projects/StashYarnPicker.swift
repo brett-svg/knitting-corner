@@ -66,7 +66,7 @@ private struct PickerYarnRow: View {
     let isSelected: Bool
 
     private var detail: String {
-        [yarn.colorway, Plural.skeins(yarn.skeins), yarn.weight].filter { !$0.isEmpty }.joined(separator: " · ")
+        [yarn.name.subtitle, Plural.skeins(yarn.skeins), yarn.weight].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     var body: some View {
@@ -75,7 +75,7 @@ private struct PickerYarnRow: View {
                 .frame(width: 44, height: 44)
                 .clipShape(.rect(cornerRadius: 10))
             VStack(alignment: .leading, spacing: 2) {
-                Text(yarn.title.isEmpty ? String(localized: "Unnamed yarn") : yarn.title)
+                Text(yarn.name.headline)
                     .font(.subheadline.weight(.semibold))
                 Text(detail)
                     .font(.footnote)

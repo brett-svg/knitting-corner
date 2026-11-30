@@ -62,16 +62,16 @@ struct ProjectEditSheet: View {
                 }
 
                 Section {
-                    TextField("Recipient", text: $draft.recipient)
+                    TextField("For (e.g. Mom, myself)", text: $draft.recipient)
                         .textInputAutocapitalization(.words)
-                    Toggle("Gift date", isOn: $draft.hasGiftDate.animation())
+                    Toggle("Needed by a date", isOn: $draft.hasGiftDate.animation())
                     if draft.hasGiftDate {
-                        DatePicker("Date", selection: $draft.giftDate, displayedComponents: .date)
+                        DatePicker("Needed by", selection: $draft.giftDate, displayedComponents: .date)
                     }
                 } header: {
-                    SectionHeader("Gift")
+                    SectionHeader("For Someone?")
                 } footer: {
-                    Text("Making it for someone? Add who, and when you'd like it done.")
+                    Text("Add who it's for, and when it's needed.")
                 }
 
                 Section {

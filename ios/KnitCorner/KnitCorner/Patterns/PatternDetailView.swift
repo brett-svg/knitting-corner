@@ -66,9 +66,7 @@ struct PatternDetailView: View {
                     SectionHeader("Notes")
                 }
             }
-            if let weight = pattern.weight {
-                StashMatchesSection(weight: weight, required: pattern.requiredYardage)
-            }
+            StashMatchesSection(weight: pattern.weight, required: pattern.requiredYardage)
         }
         .navigationTitle(pattern.name)
         .disabled(isDeleting)
@@ -130,14 +128,14 @@ struct PatternDetailView: View {
     private func detailsSection(_ pattern: PatternDTO) -> some View {
         let rows: [(LocalizedStringKey, String?)] = [
             ("Yarn weight", pattern.yarnWeight),
-            ("Yardage", pattern.requiredYardage.map { String(localized: "\($0.formatted()) yd") }),
-            ("Needles", pattern.needleSize),
+            ("Yardage needed", pattern.requiredYardage.map(Yardage.text)),
+            ("Needle size", pattern.needleSize),
             ("Gauge", pattern.gauge),
             ("Sizes", pattern.sizes),
-            ("Type", pattern.garmentType),
+            ("Garment type", pattern.garmentType),
             ("Construction", pattern.construction),
             ("Techniques", pattern.techniques),
-            ("Suggested yarn", pattern.recommendedYarn),
+            ("Recommended yarn", pattern.recommendedYarn),
         ]
         let present = rows.filter { !($0.1 ?? "").isEmpty }
         if !present.isEmpty {
@@ -178,32 +176,43 @@ struct PatternDetailView: View {
     }
 }
 
-/// Stash yarn of the pattern's weight with enough yardage, most yardage first.
+/// Stash yarn that could make the pattern, as on the website: every yarn of its weight (or all
+/// yarn when the pattern doesn't say), most yardage first, with whether the total is enough.
+/// Patterns often use several skeins or colors, so no single yarn has to cover it alone.
 private struct StashMatchesSection: View {
-    let weight: YarnWeight
+    let weight: YarnWeight?
     let required: Int?
 
-    @Query private var sameWeight: [StashYarn]
+    @Query private var matches: [StashYarn]
 
-    init(weight: YarnWeight, required: Int?) {
+    init(weight: YarnWeight?, required: Int?) {
         self.weight = weight
         self.required = required
-        let name = weight.rawValue
-        _sameWeight = Query(filter: #Predicate<StashYarn> { $0.weight == name },
-                            sort: \StashYarn.totalYardage, order: .reverse)
-    }
-
-    private var matches: [StashYarn] {
-        sameWeight.filter {
-            StashMatch.fits(weight: $0.weight, totalYardage: $0.totalYardage, pattern: weight, required: required)
+        if let name = weight?.rawValue {
+            _matches = Query(filter: #Predicate<StashYarn> { $0.weight == name },
+                             sort: \StashYarn.totalYardage, order: .reverse)
+        } else {
+            _matches = Query(sort: \StashYarn.totalYardage, order: .reverse)
         }
     }
+
+    private var available: Int { matches.reduce(0) { $0 + $1.totalYardage } }
 
     var body: some View {
         Section {
             if matches.isEmpty {
                 Text("Nothing in your stash fits yet.")
                     .foregroundStyle(Color.primary.opacity(0.75))
+            } else if let required, let fit = Yardage.fit(available: available, required: required) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: fit == .plenty ? "checkmark.circle.fill"
+                          : fit == .justEnough ? "exclamationmark.circle.fill" : "xmark.circle.fill")
+                        .foregroundStyle(fit == .plenty ? Color.green : fit == .justEnough ? Color.orange : Color.red)
+                        .accessibilityHidden(true)
+                    Text(Yardage.describe(fit, required: required))
+                }
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(matches.prefix(10)) { yarn in
                 HStack(spacing: 12) {
@@ -211,9 +220,10 @@ private struct StashMatchesSection: View {
                         .frame(width: 40, height: 40)
                         .clipShape(.rect(cornerRadius: 10))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text([yarn.title, yarn.colorway].filter { !$0.isEmpty }.joined(separator: " · "))
+                        Text(yarn.name.headline)
                             .font(.subheadline.weight(.semibold))
-                        Text("\(Plural.skeins(yarn.skeins)) · \(yarn.totalYardage.formatted()) yd")
+                        Text([yarn.name.subtitle, Plural.skeins(yarn.skeins), Yardage.text(yarn.totalYardage)]
+                            .filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.footnote.monospacedDigit())
                             .foregroundStyle(Color.primary.opacity(0.75))
                     }
@@ -224,10 +234,9 @@ private struct StashMatchesSection: View {
         } header: {
             SectionHeader("From Your Stash")
         } footer: {
-            if let required {
-                Text("\(weight.rawValue) yarn with at least \(required.formatted()) yards.")
-            } else {
-                Text("\(weight.rawValue) yarn in your stash.")
+            if !matches.isEmpty {
+                Text(weight.map { String(localized: "\(Yardage.text(available)) of \($0.rawValue) yarn in your stash.") }
+                     ?? String(localized: "\(Yardage.text(available)) of yarn in your stash."))
             }
         }
     }

@@ -3,9 +3,9 @@ import XCTest
 /// Editing and deleting yarn against the fake signed-in data (`-uiTestSignedIn`). The fake server
 /// keeps changes for the run, so these check that edits survive the round trip.
 final class EditYarnUITests: XCTestCase {
-    private let malabrigo = "Malabrigo Rios, Azul Profundo, Worsted, 3 skeins, Reserved"
-    private let drops = "Drops Kid-Silk, Light Pink, Lace, 1 skein"
-    private let cascade = "Cascade 220, Sage, Worsted, 5 skeins"
+    private let malabrigo = "Azul Profundo, Malabrigo Rios, Worsted, 3 skeins, Reserved"
+    private let drops = "Light Pink, Drops Kid-Silk, Lace, 1 skein"
+    private let cascade = "Sage, Cascade 220, Worsted, 5 skeins"
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -58,7 +58,7 @@ final class EditYarnUITests: XCTestCase {
         snapshot(app, "detail-after-edit")
 
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(app.buttons["Malabrigo Rios, Midnight, Worsted, 4 skeins, Reserved"]
+        XCTAssertTrue(app.buttons["Midnight, Malabrigo Rios, Worsted, 4 skeins, Reserved"]
             .waitForExistence(timeout: 5), "Grid didn't show the edit after a refresh")
     }
 

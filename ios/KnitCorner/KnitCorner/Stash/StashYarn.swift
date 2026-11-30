@@ -77,10 +77,6 @@ final class StashYarn {
         locationSection = dto.locationName ?? ""
     }
 
-    /// "Brand Line", or whichever part exists.
-    var title: String {
-        [brand, productLine].filter { !$0.isEmpty }.joined(separator: " ")
-    }
 
     private static func parseDate(_ iso: String) -> Date? {
         try? Date(iso, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))

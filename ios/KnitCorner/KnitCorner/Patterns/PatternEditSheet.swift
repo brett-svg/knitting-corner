@@ -66,19 +66,19 @@ struct PatternEditSheet: View {
                         Text("Unknown").tag(YarnWeight?.none)
                         ForEach(YarnWeight.allCases) { Text($0.rawValue).tag(Optional($0)) }
                     }
-                    LabeledContent("Yardage") {
+                    LabeledContent("Yardage needed") {
                         TextField("Yards", text: $fields.requiredYardage)
                             .keyboardType(.numberPad)
                             .multilineTextAlignment(.trailing)
-                            .accessibilityLabel("Yardage")
+                            .accessibilityLabel("Yardage needed")
                     }
-                    field("Needles", $fields.needleSize)
+                    field("Needle size", $fields.needleSize)
                     field("Gauge", $fields.gauge)
                     field("Sizes", $fields.sizes)
-                    field("Type", $fields.garmentType)
+                    field("Garment type", $fields.garmentType)
                     field("Construction", $fields.construction)
                     field("Techniques", $fields.techniques)
-                    field("Suggested yarn", $fields.recommendedYarn)
+                    field("Recommended yarn", $fields.recommendedYarn)
                 } header: {
                     SectionHeader("Details")
                 }

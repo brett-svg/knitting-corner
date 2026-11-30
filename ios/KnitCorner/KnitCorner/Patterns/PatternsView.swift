@@ -7,13 +7,17 @@ struct PatternsView: View {
     @State private var search = ""
     @State private var path: [String] = []
     @State private var isAdding = false
+    @State private var weight: YarnWeight?
 
-    private var visible: [PatternDTO] { PatternStore.filter(store.patterns, search: search) }
+    private var visible: [PatternDTO] {
+        PatternStore.filter(store.patterns, search: search).filter { weight == nil || $0.weight == weight }
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    WeightChips(selection: $weight)
                     if let message = store.errorMessage {
                         ErrorRow(message: message).padding(.horizontal)
                     }
@@ -60,7 +64,7 @@ struct PatternsView: View {
         if !store.hasLoaded {
             ProgressView()
         } else if visible.isEmpty && store.errorMessage == nil {
-            if search.isEmpty {
+            if search.isEmpty && weight == nil {
                 ContentUnavailableView {
                     Label("No Patterns Yet", systemImage: "book.pages")
                 } description: {
@@ -69,6 +73,9 @@ struct PatternsView: View {
                     Button("Add Pattern") { isAdding = true }
                         .buttonStyle(.borderedProminent)
                 }
+            } else if search.isEmpty, let weight {
+                ContentUnavailableView("No \(weight.rawValue) Patterns", systemImage: "line.3.horizontal.decrease",
+                                       description: Text("Tap All to see every pattern."))
             } else {
                 ContentUnavailableView.search(text: search)
             }
@@ -111,7 +118,8 @@ struct PatternCard: View {
     }
 
     private var subtitle: String {
-        [pattern.designer ?? "", pattern.yarnWeight ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        [pattern.designer ?? "", pattern.yarnWeight ?? "", pattern.requiredYardage.map(Yardage.text) ?? ""]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 

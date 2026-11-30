@@ -6,10 +6,9 @@ BUNDLE=com.brettmeadors.KnitCorner
 capped() {
   local seconds=$1 label=$2; shift 2
   # perl's alarm kills the command when time is up (macOS has no `timeout`).
-  if perl -e 'alarm shift; exec @ARGV' "$seconds" "$@"; then
-    return 0
-  fi
+  perl -e 'alarm shift; exec @ARGV' "$seconds" "$@"
   local code=$?
+  (( code == 0 )) && return 0
   if (( code == 142 )); then
     echo "⏱  $label hung: stopped after ${seconds}s." >&2
     # Clear what a hung run leaves behind, so the next run starts clean.

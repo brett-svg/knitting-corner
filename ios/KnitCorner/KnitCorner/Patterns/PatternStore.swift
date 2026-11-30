@@ -38,13 +38,3 @@ final class PatternStore {
         }
     }
 }
-
-/// Which stash yarn could make a pattern: the same weight, and (when the pattern says how much
-/// it needs) enough yardage in that one yarn.
-nonisolated enum StashMatch {
-    static func fits(weight: String, totalYardage: Int, pattern: YarnWeight, required: Int?) -> Bool {
-        guard weight == pattern.rawValue else { return false }
-        guard let required, required > 0 else { return true }
-        return totalYardage >= required
-    }
-}

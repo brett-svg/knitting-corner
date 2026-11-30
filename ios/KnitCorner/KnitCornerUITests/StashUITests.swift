@@ -2,8 +2,8 @@ import XCTest
 
 /// Stash flows against the fake signed-in data (`-uiTestSignedIn`, see UITestSupport.swift).
 final class StashUITests: XCTestCase {
-    private let malabrigo = "Malabrigo Rios, Azul Profundo, Worsted, 3 skeins, Reserved"
-    private let drops = "Drops Kid-Silk, Light Pink, Lace, 1 skein"
+    private let malabrigo = "Azul Profundo, Malabrigo Rios, Worsted, 3 skeins, Reserved"
+    private let drops = "Light Pink, Drops Kid-Silk, Lace, 1 skein"
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -58,7 +58,7 @@ final class StashUITests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 5), "No search field")
         search.tap()
         search.typeText("sage")
-        XCTAssertTrue(app.buttons["Cascade 220, Sage, Worsted, 5 skeins"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Sage, Cascade 220, Worsted, 5 skeins"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons[malabrigo].waitForNonExistence(timeout: 5))
         snapshot(app, "search")
     }
@@ -84,7 +84,7 @@ final class StashUITests: XCTestCase {
     func testPaletteThenDetail() throws {
         let app = openStash()
         app.buttons["Show Palette"].tap()
-        let dot = app.buttons["Malabrigo Rios, Azul Profundo"]
+        let dot = app.buttons["Azul Profundo, Malabrigo Rios"]
         XCTAssertTrue(dot.waitForExistence(timeout: 5))
         snapshot(app, "palette")
 

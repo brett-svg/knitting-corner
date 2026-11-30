@@ -101,7 +101,7 @@ struct StashResults: View {
                 .buttonStyle(.plain)
                 .matchedTransitionSource(id: yarn.id, in: zoom)
                 .contextMenu { actions(for: yarn) }
-                .accessibilityLabel([yarn.title, yarn.colorway].filter { !$0.isEmpty }.joined(separator: ", "))
+                .accessibilityLabel(yarn.name.spoken)
             }
         }
         .padding(.horizontal)
@@ -128,6 +128,6 @@ struct StashResults: View {
     static func summary(_ yarns: [StashYarn]) -> String {
         let skeins = yarns.reduce(0) { $0 + $1.skeins }
         let yards = yarns.reduce(0) { $0 + $1.totalYardage }
-        return "\(Plural.skeins(skeins)) · " + String(localized: "\(yards.formatted()) yd")
+        return "\(Plural.skeins(skeins)) · " + Yardage.text(yards)
     }
 }

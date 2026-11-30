@@ -11,19 +11,20 @@ struct YarnCard: View {
                 .clipShape(.rect(cornerRadius: 16))
                 .overlay(alignment: .topLeading) {
                     if yarn.reserved {
-                        Image(systemName: "bookmark.fill")
-                            .font(.caption)
-                            .padding(6)
-                            .background(.regularMaterial, in: .circle)
+                        Text("Reserved")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(.regularMaterial, in: .capsule)
                             .padding(8)
                     }
                 }
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(yarn.title.isEmpty ? String(localized: "Unnamed yarn") : yarn.title)
+                Text(yarn.name.headline)
                     .font(.subheadline.weight(.semibold))
-                if !yarn.colorway.isEmpty {
-                    Text(yarn.colorway)
+                if !yarn.name.subtitle.isEmpty {
+                    Text(yarn.name.subtitle)
                         .font(.footnote)
                         .foregroundStyle(Color.primary.opacity(0.75))
                 }
@@ -40,14 +41,14 @@ struct YarnCard: View {
         .accessibilityAddTraits(.isButton)
     }
 
-    /// "3 skeins · Worsted"
+    /// "3 skeins · 630 yds · Worsted"
     private var detailLine: String {
-        [Plural.skeins(yarn.skeins), yarn.weight].filter { !$0.isEmpty }.joined(separator: " · ")
+        [Plural.skeins(yarn.skeins), yarn.totalYardage > 0 ? Yardage.text(yarn.totalYardage) : "", yarn.weight]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private var accessibilityText: String {
-        var parts = [yarn.title.isEmpty ? String(localized: "Unnamed yarn") : yarn.title]
-        if !yarn.colorway.isEmpty { parts.append(yarn.colorway) }
+        var parts = [yarn.name.spoken]
         if !yarn.weight.isEmpty { parts.append(yarn.weight) }
         parts.append(Plural.skeins(yarn.skeins))
         if yarn.reserved { parts.append(String(localized: "Reserved")) }

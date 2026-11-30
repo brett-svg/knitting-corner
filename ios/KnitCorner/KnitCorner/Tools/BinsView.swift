@@ -137,9 +137,9 @@ private struct BinDetailView: View {
             Section {
                 ForEach(Array(bin.yarns.enumerated()), id: \.offset) { _, yarn in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text([yarn.brand, yarn.productLine].filter { !$0.isEmpty }.joined(separator: " "))
+                        Text(yarn.name.headline)
                             .font(.subheadline.weight(.semibold))
-                        Text([yarn.colorway, yarn.weight, Plural.skeins(yarn.skeins)]
+                        Text([yarn.name.subtitle, yarn.weight, Plural.skeins(yarn.skeins)]
                             .filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.footnote)
                             .foregroundStyle(Color.primary.opacity(0.75))

@@ -9,7 +9,7 @@ enum StashGrouping: String, CaseIterable, Identifiable {
         switch self {
         case .none: "None"
         case .weight: "Weight"
-        case .location: "Storage Bin"
+        case .location: "Bin"
         }
     }
 
@@ -42,9 +42,9 @@ enum StashAvailability: String, CaseIterable, Identifiable {
 
     var label: LocalizedStringResource {
         switch self {
-        case .all: "All Yarn"
+        case .all: "All"
         case .available: "Available"
-        case .reserved: "Reserved for Projects"
+        case .reserved: "Reserved"
         }
     }
 }

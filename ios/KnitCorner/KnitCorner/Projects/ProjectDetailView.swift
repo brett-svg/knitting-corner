@@ -91,10 +91,10 @@ struct ProjectDetailView: View {
             if project.recipient != nil || project.gift != nil || project.finished != nil {
                 Section {
                     if let recipient = project.recipient, !recipient.isEmpty {
-                        ValueRow(title: "Gift for") { Text(recipient) }
+                        ValueRow(title: "For") { Text(recipient) }
                     }
                     if let gift = project.gift {
-                        ValueRow(title: "Gift date") { Text(gift, format: .dateTime.month().day().year()) }
+                        ValueRow(title: "Needed by") { Text(gift, format: .dateTime.month().day().year()) }
                     }
                     if let finished = project.finished {
                         ValueRow(title: "Finished") { Text(finished, format: .dateTime.month().day().year()) }
@@ -164,14 +164,21 @@ struct ProjectDetailView: View {
                 SectionHeader("Yarn")
                 Spacer()
                 if !yarns.isEmpty {
-                    Text("\(yarns.reduce(0) { $0 + $1.yardage * $1.skeins }.formatted()) yd")
+                    Text(Yardage.text(yarns.reduce(0) { $0 + $1.yardage * $1.skeins }))
                         .font(.subheadline.monospacedDigit())
                         .foregroundStyle(Color.primary.opacity(0.75))
                 }
             }
         } footer: {
-            if project.status == .active && !yarns.isEmpty {
-                Text("Yarn for a project on the needles is marked reserved in your stash.")
+            let total = yarns.reduce(0) { $0 + $1.yardage * $1.skeins }
+            VStack(alignment: .leading, spacing: 4) {
+                if let required = project.patternYardage,
+                   let fit = Yardage.fit(available: total, required: required) {
+                    Text(Yardage.describe(fit, required: required))
+                }
+                if project.status == .active && !yarns.isEmpty {
+                    Text("Yarn for a project on the needles is marked reserved in your stash.")
+                }
             }
         }
     }
@@ -275,9 +282,9 @@ private struct ProjectYarnRow: View {
                 .frame(width: 44, height: 44)
                 .clipShape(.rect(cornerRadius: 10))
             VStack(alignment: .leading, spacing: 2) {
-                Text([yarn.brand, yarn.productLine].filter { !$0.isEmpty }.joined(separator: " "))
+                Text(yarn.name.headline)
                     .font(.subheadline.weight(.semibold))
-                Text([yarn.colorway, Plural.skeins(yarn.skeins), yarn.weight]
+                Text([yarn.name.subtitle, Plural.skeins(yarn.skeins), yarn.weight]
                     .filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.footnote)
                     .foregroundStyle(Color.primary.opacity(0.75))

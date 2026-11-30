@@ -50,6 +50,8 @@ nonisolated struct ProjectDTO: Codable, Equatable, Sendable, Identifiable {
     // Newer fields; optional so an older server still decodes.
     var patternId: String?
     var patternName: String?
+    /// The pattern's required yards, for "is there enough?".
+    var patternYardage: Int?
     var notes: String?
     var imageUrl: String?
 

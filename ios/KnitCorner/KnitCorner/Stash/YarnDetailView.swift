@@ -50,13 +50,14 @@ struct YarnDetailView: View {
                     .listRowBackground(Color.clear)
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(yarn.title.isEmpty ? String(localized: "Unnamed yarn") : yarn.title)
-                        .font(.title2.bold())
-                    if !yarn.colorway.isEmpty {
-                        Text(yarn.colorway)
-                            .font(.title3)
+                    if !yarn.name.subtitle.isEmpty {
+                        Text(yarn.name.subtitle.uppercased())
+                            .font(.footnote.weight(.semibold))
+                            .tracking(1.5)
                             .foregroundStyle(Color.primary.opacity(0.75))
                     }
+                    Text(yarn.name.headline)
+                        .font(.title.bold())
                     if yarn.reserved {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Image(systemName: "bookmark.fill")
@@ -77,7 +78,7 @@ struct YarnDetailView: View {
             Section {
                 ValueRow(title: "Skeins") { Text(yarn.skeins, format: .number) }
                 if yarn.totalYardage > 0 {
-                    ValueRow(title: "Total") { Text("\(yarn.totalYardage.formatted()) yd") }
+                    ValueRow(title: "Total") { Text(Yardage.text(yarn.totalYardage)) }
                 }
                 if !yarn.weight.isEmpty { ValueRow(title: "Weight") { Text(yarn.weight) } }
                 if !yarn.fiber.isEmpty { ValueRow(title: "Fiber") { Text(yarn.fiber) } }
@@ -120,7 +121,13 @@ struct YarnDetailView: View {
                             .foregroundStyle(Color.primary.opacity(0.75))
                     }
                     ForEach(projects) { project in
-                        ValueRow(verbatim: project.name) { Text(project.status) }
+                        ValueRow(verbatim: project.name) {
+                            if let status = ProjectStatus(rawValue: project.status) {
+                                Text(status.label)
+                            } else {
+                                Text(project.status)
+                            }
+                        }
                     }
                 } else if let projectsError {
                     ErrorRow(message: projectsError)
@@ -131,7 +138,7 @@ struct YarnDetailView: View {
                 SectionHeader("Projects")
             }
         }
-        .navigationTitle(yarn.colorway.isEmpty ? yarn.title : yarn.colorway)
+        .navigationTitle(yarn.name.headline)
         .navigationBarTitleDisplayMode(.inline)
         .task { await loadProjects() }
         .toolbar {
@@ -158,7 +165,7 @@ struct YarnDetailView: View {
     }
 
     private func deleteTitle(_ yarn: StashYarn) -> String {
-        let name = [yarn.title, yarn.colorway].filter { !$0.isEmpty }.joined(separator: " ")
+        let name = yarn.name.spoken
         return String(localized: "Delete \(name.isEmpty ? String(localized: "this yarn") : name)?")
     }
 

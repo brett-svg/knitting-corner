@@ -93,11 +93,12 @@ struct PatternTests {
         #expect(fields.problem() == nil)
     }
 
-    @Test func stashMatchNeedsWeightAndEnoughYardage() {
-        #expect(StashMatch.fits(weight: "DK", totalYardage: 600, pattern: .dk, required: 500))
-        #expect(!StashMatch.fits(weight: "DK", totalYardage: 400, pattern: .dk, required: 500))
-        #expect(!StashMatch.fits(weight: "Worsted", totalYardage: 900, pattern: .dk, required: 500))
-        #expect(StashMatch.fits(weight: "DK", totalYardage: 10, pattern: .dk, required: nil))
+    @Test func yardageFitMatchesTheWebsite() {
+        #expect(Yardage.fit(available: 550, required: 500) == .plenty)
+        #expect(Yardage.fit(available: 520, required: 500) == .justEnough)
+        #expect(Yardage.fit(available: 400, required: 500) == .short(100))
+        #expect(Yardage.fit(available: 400, required: nil) == nil)
+        #expect(Yardage.text(1260) == "1,260 yds")
     }
 
     @Test func searchMatchesEveryWord() {
@@ -227,5 +228,22 @@ struct ReviewFixTests {
         task.cancel()
         let result = await task.result
         #expect(throws: CancellationError.self) { try result.get() }
+    }
+}
+
+@MainActor
+struct YarnNameTests {
+    @Test func colorwayLeadsLikeTheWebsite() {
+        let name = YarnName(brand: "Malabrigo", productLine: "Rios", colorway: "Azul Profundo")
+        #expect(name.headline == "Azul Profundo")
+        #expect(name.subtitle == "Malabrigo · Rios")
+        #expect(name.spoken == "Azul Profundo, Malabrigo Rios")
+    }
+
+    @Test func fallsBackWhenPartsAreMissing() {
+        let noColorway = YarnName(brand: "Cascade", productLine: "220", colorway: "")
+        #expect(noColorway.headline == "Cascade · 220")
+        #expect(noColorway.subtitle == "")
+        #expect(YarnName(brand: "", productLine: "", colorway: "").headline == "Unnamed yarn")
     }
 }

@@ -186,7 +186,7 @@ struct HomeView: View {
         Section {
             if let stats {
                 ValueRow(title: "Skeins") { Text(stats.skeins, format: .number) }
-                ValueRow(title: "Yards") {
+                ValueRow(title: "Total yards") {
                     Text(stats.yardage, format: .number.precision(.fractionLength(0)))
                 }
                 ValueRow(title: "Brands") { Text(stats.brands, format: .number) }
@@ -234,13 +234,13 @@ private struct RecentYarnTile: View {
             YarnPhoto(path: yarn.imagePath, swatchHexes: yarn.swatchHexes)
                 .frame(width: 96, height: 96)
                 .clipShape(.rect(cornerRadius: 14))
-            Text(yarn.colorway.isEmpty ? yarn.title : yarn.colorway)
+            Text(yarn.name.headline)
                 .font(.footnote.weight(.medium))
                 .lineLimit(2)
                 .frame(width: 96, alignment: .leading)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([yarn.title, yarn.colorway].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityLabel(yarn.name.spoken)
         .accessibilityAddTraits(.isButton)
     }
 }
