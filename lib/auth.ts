@@ -6,7 +6,8 @@
 import { cookies, headers } from "next/headers";
 import { randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { eq } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
+import { inviteProblem, inviteStatus, isAdminEmail, normalizeCode } from "@/lib/invites";
 import { db, hasDb, schema } from "@/lib/db";
 import {
   bearerToken,
@@ -41,6 +42,10 @@ export function emailAllowed(email: string): boolean {
   if (!list) return true;
   const allowed = list.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
   return allowed.includes(email.toLowerCase());
+}
+
+export function isAdmin(user: SessionUser | null): boolean {
+  return Boolean(user && isAdminEmail(user.email));
 }
 
 // Token for native clients — same format and lifetime as the cookie.
@@ -82,17 +87,63 @@ export async function getUser(): Promise<SessionUser | null> {
   return verifySession(token);
 }
 
-export async function signUp(email: string, password: string): Promise<SessionUser> {
+// Who may create an account: anyone when ALLOWED_EMAILS is unset; otherwise an
+// email in that list or in the allowed_emails table, or anyone with an open
+// invite code. Joining with a code puts the email on the table. Everything runs
+// in one transaction, so a failed sign-up doesn't use up a spot on the invite.
+export async function signUp(
+  email: string,
+  password: string,
+  inviteCode?: unknown
+): Promise<SessionUser> {
   const normalized = email.trim().toLowerCase();
-  if (!emailAllowed(normalized)) throw new Error("That email isn't on the allowlist.");
+  if (!normalized.includes("@")) throw new Error("Enter a valid email address.");
   if (password.length < 8) throw new Error("Password must be at least 8 characters.");
   const existing = await db().query.users.findFirst({ where: eq(schema.users.email, normalized) });
   if (existing) throw new Error("An account with that email already exists.");
-  const [row] = await db()
-    .insert(schema.users)
-    .values({ email: normalized, passwordHash: await hashPassword(password) })
-    .returning({ id: schema.users.id, email: schema.users.email });
-  return row;
+  const code = normalizeCode(inviteCode);
+  const { invites, allowedEmails, users } = schema;
+
+  return db().transaction(async (tx) => {
+    let inviteId: string | null = null;
+    const listed =
+      emailAllowed(normalized) ||
+      Boolean(
+        await tx.query.allowedEmails.findFirst({ where: eq(allowedEmails.email, normalized) })
+      );
+    if (!listed) {
+      if (!code) {
+        throw new Error("Knit Corner is invite-only for now. Enter the invite code you were given.");
+      }
+      // Claim a spot atomically: two people can't both take the last one.
+      const [claimed] = await tx
+        .update(invites)
+        .set({ uses: sql`${invites.uses} + 1` })
+        .where(
+          and(
+            eq(invites.code, code),
+            isNull(invites.revokedAt),
+            or(isNull(invites.expiresAt), gt(invites.expiresAt, sql`now()`)),
+            lt(invites.uses, invites.maxUses)
+          )
+        )
+        .returning({ id: invites.id });
+      if (!claimed) {
+        const invite = await tx.query.invites.findFirst({ where: eq(invites.code, code) });
+        throw new Error(inviteProblem(invite ? inviteStatus(invite) : "missing") ?? "Sign up failed");
+      }
+      inviteId = claimed.id;
+    }
+
+    const [row] = await tx
+      .insert(users)
+      .values({ email: normalized, passwordHash: await hashPassword(password) })
+      .returning({ id: users.id, email: users.email });
+    if (inviteId) {
+      await tx.insert(allowedEmails).values({ email: normalized, inviteId }).onConflictDoNothing();
+    }
+    return row;
+  });
 }
 
 export async function signIn(email: string, password: string): Promise<SessionUser> {
@@ -129,5 +180,9 @@ export async function deleteAccount(user: SessionUser, password: string): Promis
   const row = await db().query.users.findFirst({ where: eq(schema.users.id, user.id) });
   if (!row || !(await verifyPassword(password, row.passwordHash)))
     throw new Error("Password is incorrect.");
-  await db().delete(schema.users).where(eq(schema.users.id, user.id));
+  await db().transaction(async (tx) => {
+    await tx.delete(schema.users).where(eq(schema.users.id, user.id));
+    // Their email shouldn't linger on the allowlist either.
+    await tx.delete(schema.allowedEmails).where(eq(schema.allowedEmails.email, row.email));
+  });
 }

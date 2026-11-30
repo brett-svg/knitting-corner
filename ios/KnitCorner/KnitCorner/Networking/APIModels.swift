@@ -25,6 +25,8 @@ nonisolated struct StashStats: Codable, Equatable, Sendable {
 nonisolated struct Credentials: Encodable, Sendable {
     let email: String
     let password: String
+    /// Sign-up only: the invite code someone was given. Omitted from the JSON when nil.
+    var invite: String? = nil
     /// Asks the server for a Bearer token in the body instead of a cookie.
     let token = true
 }

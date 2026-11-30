@@ -1,5 +1,6 @@
 import { count, eq } from "drizzle-orm";
-import { getUser } from "@/lib/auth";
+import Link from "next/link";
+import { getUser, isAdmin } from "@/lib/auth";
 import { db, hasDb, schema } from "@/lib/db";
 import { hasStorage } from "@/lib/storage";
 import { hasRavelry } from "@/lib/ravelry";
@@ -72,6 +73,16 @@ export default async function WhoamiPage() {
         </p>
         <RecomputeSwatchesButton />
       </section>
+
+      {isAdmin(user) && (
+        <section className="card space-y-3 p-5">
+          <p className="text-xs uppercase tracking-wider text-muted">Invites</p>
+          <p className="text-sm text-muted">Make invite codes and QR codes for new members.</p>
+          <Link href="/invites" className="btn-ghost">
+            Manage invites
+          </Link>
+        </section>
+      )}
 
       <section className="card space-y-3 p-5">
         <p className="text-xs uppercase tracking-wider text-muted">Account</p>

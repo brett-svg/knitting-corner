@@ -1,7 +1,7 @@
 // Shared bits for route handlers.
 
 import { NextResponse } from "next/server";
-import { getUser, type SessionUser } from "@/lib/auth";
+import { getUser, isAdmin, type SessionUser } from "@/lib/auth";
 import { hasDb } from "@/lib/db";
 
 export const notConfigured = () =>
@@ -30,6 +30,17 @@ export async function requireUser(): Promise<
   const user = await getUser();
   if (!user) return { user: null, fail: unauthorized() };
   return { user, fail: null };
+}
+
+// Like requireUser, but only for people in ADMIN_EMAILS. Others get a 404 so
+// the admin routes don't advertise themselves.
+export async function requireAdmin(): Promise<
+  { user: SessionUser; fail: null } | { user: null; fail: NextResponse }
+> {
+  const result = await requireUser();
+  if (result.fail) return result;
+  if (!isAdmin(result.user)) return { user: null, fail: notFound() };
+  return result;
 }
 
 export function str(v: unknown): string | null {

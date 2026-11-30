@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getUser } from "@/lib/auth";
+import { getUser, isAdmin } from "@/lib/auth";
 import { NavLinks } from "@/components/NavLinks";
 
 export async function AppShell({ children }: { children: React.ReactNode }) {
@@ -27,6 +27,11 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
             {user ? (
               <div className="flex items-center gap-2">
+                {isAdmin(user) && (
+                  <Link href="/invites" className="text-xs text-muted hover:text-ink">
+                    Invites
+                  </Link>
+                )}
                 <Link
                   href="/whoami"
                   className="hidden text-xs text-muted hover:text-ink lg:inline"

@@ -30,7 +30,19 @@ struct APIClientTests {
         #expect(stub.requests.first?.value(forHTTPHeaderField: "Authorization") == "Bearer abc")
     }
 
-    @Test func surfacesTheServersErrorMessage() async {
+    @Test func signUpSendsTheInviteCodeOnlyWhenGiven() async throws {
+        let stub = StubTransport(["/api/auth/signup": .auth(token: "t1")])
+        _ = try await stub.client().signUp(email: "a@b.c", password: "password123", invite: "ABCD-EFGH")
+        _ = try await stub.client().signUp(email: "a@b.c", password: "password123")
+
+        let bodies = try stub.requests.map {
+            try JSONSerialization.jsonObject(with: try #require($0.httpBody)) as? [String: Any]
+        }
+        #expect(bodies.first??["invite"] as? String == "ABCD-EFGH")
+        #expect(bodies.last??.keys.contains("invite") == false)
+    }
+
+        @Test func surfacesTheServersErrorMessage() async {
         let stub = StubTransport(["/api/auth/signup": .error(400, "Password must be at least 8 characters.")])
         await #expect(throws: APIError.server(status: 400, message: "Password must be at least 8 characters.")) {
             try await stub.client().signUp(email: "a@b.c", password: "short")

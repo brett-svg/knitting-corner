@@ -8,12 +8,13 @@ struct SignInView: View {
         var id: Self { self }
     }
 
-    private enum Field { case email, password }
+    private enum Field { case email, password, invite }
 
     @Environment(AuthModel.self) private var auth
     @State private var mode = Mode.signIn
     @State private var email = ""
     @State private var password = ""
+    @State private var invite = ""
     @State private var isWorking = false
     @State private var errorMessage: String?
     @FocusState private var focus: Field?
@@ -60,11 +61,25 @@ struct SignInView: View {
                     SecureField("Password", text: $password)
                         .textContentType(mode == .signIn ? .password : .newPassword)
                         .focused($focus, equals: .password)
-                        .submitLabel(.go)
-                        .onSubmit(submit)
+                        .submitLabel(mode == .createAccount ? .next : .go)
+                        .onSubmit { if mode == .createAccount { focus = .invite } else { submit() } }
                 } footer: {
                     if mode == .createAccount {
                         Text("Use at least 8 characters.")
+                    }
+                }
+
+                if mode == .createAccount {
+                    Section {
+                        TextField("Invite code", text: $invite)
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .font(.body.monospaced())
+                            .focused($focus, equals: .invite)
+                            .submitLabel(.go)
+                            .onSubmit(submit)
+                    } footer: {
+                        Text("Knit Corner is invite-only for now. Enter the code you were given, like ABCD-EFGH.")
                     }
                 }
 
@@ -105,7 +120,9 @@ struct SignInView: View {
             do {
                 switch mode {
                 case .signIn: try await auth.signIn(email: email, password: password)
-                case .createAccount: try await auth.signUp(email: email, password: password)
+                case .createAccount:
+                    let code = invite.trimmingCharacters(in: .whitespaces)
+                    try await auth.signUp(email: email, password: password, invite: code.isEmpty ? nil : code)
                 }
             } catch {
                 errorMessage = error.localizedDescription

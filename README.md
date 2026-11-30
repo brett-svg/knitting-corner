@@ -97,16 +97,35 @@ Read endpoints (the write endpoints already existed):
 
 File URLs in responses (`imageUrl`, etc.) are relative paths; prefix them with the server's origin.
 
+Editing yarn uses the existing `PATCH /api/yarns/:id` with snake_case keys (`brand`, `product_line`,
+`colorway`, `dye_lot`, `fiber`, `weight_category`, `yardage`, `meters`, `skein_weight_grams`,
+`needle_size`, `skeins`, `storage_location_id`, `notes`). The app sends only the fields that changed,
+and `null` clears one. `DELETE /api/yarns/:id` removes the yarn, its photo, and its place in any
+projects. Yarn objects include `needleSize` (added for the app's edit screen).
+
 `POST /api/ravelry/resolve` with `{ "label": { brand, product_line, … } }` runs only the
 Ravelry-matching step of a scan and returns `{ label, ravelry }` in the same shape as
 `/api/scan-yarn-label`. The app uses it after reading a label on-device, so no photo is
 sent. It needs a brand or product line (400 otherwise); without Ravelry credentials it
 returns the label unchanged with `matchedBy: "none"`.
 
+### Invite-only sign-up
+
+When `ALLOWED_EMAILS` is set, sign-up needs one of: an email in that list, an email in the
+`allowed_emails` table, or an open invite code. `POST /api/auth/signup` takes an optional
+`"invite"` (any case, dashes ignored). Joining with a code adds the email to `allowed_emails`. The
+code's use is claimed in the same transaction as the account, so a failed sign-up doesn't use a spot.
+
+- `GET /api/auth/invite?code=…` (public) → `{ valid, label }` or `{ valid: false, error }`.
+- Admins (`ADMIN_EMAILS`, comma-separated) manage codes at `/invites`: a name, a person limit, and
+  how many days it lasts, plus a QR code linking to `/login?invite=CODE`. Behind it:
+  `GET`/`POST /api/invites` and `PATCH /api/invites/:id` with `{ "revoked": bool }`. These return a
+  404 for anyone else.
+
 `DELETE /api/me` with `{ "password" }` permanently deletes the account: every
 table row (via `ON DELETE CASCADE`) and every file under the user's folders in
 the bucket. The App Store requires this for apps with sign-up; the website
-exposes it at the bottom of `/whoami`.
+exposes it at the bottom of `/whoami`. It also removes the email from `allowed_emails`.
 
 ## Status
 

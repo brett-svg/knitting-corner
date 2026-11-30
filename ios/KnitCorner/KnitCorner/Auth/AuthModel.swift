@@ -83,8 +83,8 @@ final class AuthModel {
         try accept(try await api.signIn(email: email, password: password))
     }
 
-    func signUp(email: String, password: String) async throws {
-        try accept(try await api.signUp(email: email, password: password))
+    func signUp(email: String, password: String, invite: String? = nil) async throws {
+        try accept(try await api.signUp(email: email, password: password, invite: invite))
     }
 
     /// Replaces a temporary password. The server issues a new token without the flag.

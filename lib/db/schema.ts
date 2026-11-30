@@ -247,3 +247,25 @@ type RavelryMatchJson = {
   candidates: unknown[];
   overrides: string[];
 };
+
+// Invite codes for sign-up. An admin (ADMIN_EMAILS) makes one, shares it as a
+// link or QR code, and each use puts the new person's email on the allowlist.
+export const invites = pgTable("invites", {
+  id: id(),
+  code: text("code").notNull().unique(), // normalized: uppercase letters and digits only
+  label: text("label").notNull(),
+  createdBy: userId(),
+  maxUses: integer("max_uses").notNull(),
+  uses: integer("uses").notNull().default(0),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+// Emails allowed to sign up, beyond the ALLOWED_EMAILS env var. Rows are added
+// when someone joins with an invite (inviteId says which one).
+export const allowedEmails = pgTable("allowed_emails", {
+  email: text("email").primaryKey(), // lowercased
+  inviteId: uuid("invite_id").references(() => invites.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+});

@@ -12,9 +12,27 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [invite, setInvite] = useState("");
+  // What the server says about the code from the invite link, shown above the form.
+  const [inviteNote, setInviteNote] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const code = params.get("invite");
+    if (code) {
+      setMode("signup");
+      setInvite(code);
+      fetch(`/api/auth/invite?code=${encodeURIComponent(code)}`)
+        .then((r) => r.json())
+        .then((j: { valid?: boolean; label?: string; error?: string }) =>
+          setInviteNote(
+            j.valid
+              ? { ok: true, text: `Your invite${j.label ? ` for “${j.label}”` : ""} is good. Create your account below.` }
+              : { ok: false, text: j.error ?? "That invite code isn't valid." }
+          )
+        )
+        .catch(() => {});
+    }
     const e = params.get("error");
     if (e) {
       setError(decodeURIComponent(e));
@@ -37,7 +55,7 @@ export default function LoginPage() {
       const res = await fetch(`/api/auth/${mode}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify(mode === "signup" ? { email, password, invite } : { email, password }),
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(json.error ?? "Something went wrong");
@@ -67,6 +85,18 @@ export default function LoginPage() {
               : "Create a new account."}
           </p>
         </div>
+
+        {inviteNote && mode === "signup" && (
+          <p
+            className={
+              inviteNote.ok
+                ? "rounded-xl border border-accent-teal/50 bg-accent-teal/10 px-3 py-2 text-sm text-ink"
+                : "rounded-xl border border-accent-rose/50 bg-accent-rose/10 px-3 py-2 text-sm text-accent-rose"
+            }
+          >
+            {inviteNote.text}
+          </p>
+        )}
 
         <form onSubmit={submit} className="space-y-4">
           <label className="block text-sm">
@@ -100,6 +130,23 @@ export default function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={mode === "signup" ? "At least 8 characters" : "•••••••"}
                 className="mt-1.5 w-full rounded-xl border border-border bg-white px-3.5 py-2.5 text-ink outline-none transition placeholder:text-muted/70 focus:border-accent-lavender focus:shadow-[0_0_0_4px_rgba(192,132,252,0.15)]"
+              />
+            </label>
+          )}
+
+          {mode === "signup" && (
+            <label className="block text-sm">
+              <span className="text-xs font-medium uppercase tracking-wider text-muted">
+                Invite code
+              </span>
+              <input
+                value={invite}
+                onChange={(e) => setInvite(e.target.value)}
+                autoCapitalize="characters"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="ABCD-EFGH"
+                className="mt-1.5 w-full rounded-xl border border-border bg-white px-3.5 py-2.5 font-mono uppercase tracking-widest text-ink outline-none transition placeholder:text-muted/70 focus:border-accent-lavender focus:shadow-[0_0_0_4px_rgba(192,132,252,0.15)]"
               />
             </label>
           )}

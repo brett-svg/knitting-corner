@@ -32,8 +32,9 @@ final class APIClient {
         try await send("POST", "api/auth/signin", body: Credentials(email: email, password: password))
     }
 
-    func signUp(email: String, password: String) async throws -> AuthResponse {
-        try await send("POST", "api/auth/signup", body: Credentials(email: email, password: password))
+    func signUp(email: String, password: String, invite: String? = nil) async throws -> AuthResponse {
+        try await send("POST", "api/auth/signup",
+                       body: Credentials(email: email, password: password, invite: invite))
     }
 
     /// Swaps the current token for a fresh 30-day one.

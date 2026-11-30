@@ -10,11 +10,11 @@ export const runtime = "nodejs";
 
 export async function POST(req: Request) {
   if (!hasDb()) return NextResponse.json({ error: "Database not configured" }, { status: 400 });
-  const { email, password, token: wantsToken } = await req.json();
+  const { email, password, invite, token: wantsToken } = await req.json().catch(() => ({}));
   if (!email || !password)
     return NextResponse.json({ error: "Email and password required" }, { status: 400 });
   try {
-    const user = await signUp(String(email), String(password));
+    const user = await signUp(String(email), String(password), invite);
     if (wantsToken === true) {
       return NextResponse.json({ ok: true, user, token: await issueToken(user) });
     }
