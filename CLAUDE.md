@@ -42,5 +42,20 @@ First app for its developer: explain non-obvious Apple concepts briefly when int
 - UI tests: use `app.auditAccessibility()` (AuditHelpers.swift), not `performAccessibilityAudit()`. It logs
   "AUDIT-ISSUE" lines with the element's label and frame. Audit screens at rest, before scrolling.
   Attach screenshots with `XCTAttachment` and review them exported from the .xcresult.
+- Adding yarn (`Scan/`): `LabelScanner` runs read → Ravelry → review → save. Reading prefers
+  `OnDeviceLabelReader` (Vision text recognition + Foundation Models, iOS 27). It falls back to
+  `POST /api/scan-yarn-label` (Claude). Matching uses `POST /api/ravelry/resolve`, which is treated as
+  optional: a 404 means "no match". On-device reading needs a real iPhone; the simulator gets
+  `UITestSupport.FakeLabelReader` in `-uiTestSignedIn` mode.
+- Don't render SwiftUI (`ImageRenderer`) before the first window exists. It resets the app's accent color.
+  Presented sheets also get an explicit `.tint(Brand.accent)`.
+- Editing yarn: `YarnEditSheet` + `YarnEditor`. The form sections (`YarnFieldSections`) are shared with
+  Add Yarn's review step. `LabelDraft.patch(from:)` sends only changed fields (`null` clears). After saving,
+  the yarn is re-fetched and upserted with `StashSync.upsert`. Delete goes through `StashStore.delete`.
+  The `-uiTestSignedIn` fake server keeps edits and deletes for the run.
+- App icons: `AppIcon` (Rainbow) plus alternates `AppIcon-<Name>` listed in
+  `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`. Each has an `IconPreview-<Name>` image for the
+  picker (Account → App Icon, `AppIconPicker.swift`). Adding one means updating all three.
+- Sign-up is invite-only (see README "Invite-only sign-up"); the Create Account form has an invite code field.
 - Text in grids or custom list rows: add `.fixedSize(horizontal: false, vertical: true)` if the audit reports "Text clipped".
   Prefer an `HStack` icon+text over `Label` in tight rows.

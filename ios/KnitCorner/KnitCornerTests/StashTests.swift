@@ -118,3 +118,13 @@ struct FileRequestTests {
     }
 }
 
+@MainActor
+struct AppIconChoiceTests {
+    @Test func mapsToAndFromAlternateIconNames() {
+        #expect(AppIconChoice.rainbow.alternateIconName == nil)
+        #expect(AppIconChoice.gold.alternateIconName == "AppIcon-Gold")
+        #expect(AppIconChoice(alternateIconName: nil) == .rainbow)
+        #expect(AppIconChoice(alternateIconName: "AppIcon-Lavender") == .lavender)
+        #expect(AppIconChoice(alternateIconName: "Unknown") == .rainbow)
+    }
+}
