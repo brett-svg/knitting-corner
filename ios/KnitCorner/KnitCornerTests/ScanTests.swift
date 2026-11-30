@@ -180,8 +180,16 @@ enum UITestImage {
     }
 }
 
+#if targetEnvironment(simulator)
+private let visionWorks = false
+#else
+private let visionWorks = true
+#endif
+
 /// Photos are turned so the label's text reads upright, whichever way the camera guessed.
+/// Needs real Vision text recognition, which never answers in the simulator: run on an iPhone.
 @MainActor
+@Suite(.enabled(if: visionWorks, "Vision text recognition doesn't run in the simulator"), .timeLimit(.minutes(1)))
 struct LabelOrientationTests {
     /// A label drawn upright, then stored turned by `orientation`, like a camera that guessed wrong.
     private func label(turned orientation: UIImage.Orientation) throws -> UIImage {

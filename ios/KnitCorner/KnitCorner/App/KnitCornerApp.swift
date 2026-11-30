@@ -47,13 +47,23 @@ struct KnitCornerApp: App {
         }
     }
 
+    /// True when the app is only hosting unit tests (`KnitCornerTests`). Xcode sets this variable
+    /// for the host app; UI tests launch the app normally and don't. Skipping the real UI keeps
+    /// unit test runs fast and off the network.
+    private static let isHostingUnitTests =
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(auth)
-                .modelContainer(modelContainer)
-                .environment(\.labelReader, labelReader)
-                .environment(\.usesSampleLabelPhoto, usesSampleLabelPhoto)
+            if Self.isHostingUnitTests {
+                Color.clear
+            } else {
+                RootView()
+                    .environment(auth)
+                    .modelContainer(modelContainer)
+                    .environment(\.labelReader, labelReader)
+                    .environment(\.usesSampleLabelPhoto, usesSampleLabelPhoto)
+            }
         }
     }
 }

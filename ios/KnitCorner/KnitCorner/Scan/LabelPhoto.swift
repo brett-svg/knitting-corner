@@ -49,6 +49,11 @@ enum TextOrientation {
     /// The rotation to apply so text reads upright, or `.up` when there's no clear winner
     /// (for example, a photo with little or no text).
     static func best(for image: CGImage) async -> UIImage.Orientation {
+        // Straightening is a nicety: if Vision is slow, keep the photo as taken.
+        (try? await Deadline.run(seconds: 4) { await bestReading(image) }) ?? .up
+    }
+
+    private static func bestReading(_ image: CGImage) async -> UIImage.Orientation {
         async let up = score(image, .up)
         async let down = score(image, .down)
         async let left = score(image, .left)

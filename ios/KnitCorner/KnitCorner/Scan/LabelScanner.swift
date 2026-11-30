@@ -45,7 +45,9 @@ final class LabelScanner {
         if reader.isAvailable {
             phase = .reading(String(localized: "Reading the label on your iPhone…"))
             do {
-                let reading = try await reader.read(photos.compactMap(\.cgImage))
+                let images = photos.compactMap(\.cgImage)
+                // Past this, give up and let the server read it.
+                let reading = try await Deadline.run(seconds: 25) { try await reader.read(images) }
                 if reading.label.brand != nil || reading.label.productLine != nil {
                     draft.apply(reading.label)
                     source = .onDevice

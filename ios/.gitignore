@@ -1,6 +1,7 @@
-# Xcode per-user state and build output
-xcuserdata/
-*.xcuserstate
-DerivedData/
-build/
 *.xcresult
+*.xcuserstate
+# Xcode per-user state and build output
+build/
+DerivedData/
+screens/
+xcuserdata/
