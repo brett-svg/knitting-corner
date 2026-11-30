@@ -9,7 +9,7 @@ const nav = [
   { href: "/stash", label: "Stash" },
   { href: "/projects", label: "Projects" },
   { href: "/patterns", label: "Patterns" },
-  { href: "/labels", label: "Labels" },
+  { href: "/labels", label: "Bin labels" },
   { href: "/tools", label: "Tools" },
 ];
 

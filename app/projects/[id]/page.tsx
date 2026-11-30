@@ -2,8 +2,10 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getPatterns, getProject, getYarns } from "@/lib/data";
 import { ProjectEditor } from "@/components/ProjectEditor";
+import { ProjectDetailsForm } from "@/components/ProjectDetailsForm";
 import { ProjectAllocationEditor } from "@/components/ProjectAllocationEditor";
 import { ColorPreview } from "@/components/ColorPreview";
+import { formatDay } from "@/lib/wording";
 
 export const dynamic = "force-dynamic";
 
@@ -20,9 +22,7 @@ export default async function ProjectDetailPage({
   ]);
   if (!project) notFound();
 
-  const matchingPattern = patterns.find(
-    (p) => p.designer === project.pattern || p.name === project.pattern
-  );
+  const matchingPattern = patterns.find((p) => p.id === project.patternId);
   const patternWeight = matchingPattern?.yarnWeight ?? null;
   const requiredYardage = matchingPattern?.requiredYardage ?? null;
 
@@ -37,9 +37,14 @@ export default async function ProjectDetailPage({
 
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-[0.18em] text-muted">
-            {project.pattern}
-          </p>
+          {matchingPattern && (
+            <Link
+              href={`/patterns/${matchingPattern.id}`}
+              className="text-xs uppercase tracking-[0.18em] text-muted hover:text-ink"
+            >
+              {matchingPattern.name}
+            </Link>
+          )}
           <h1 className="mt-1 font-display text-4xl tracking-tight md:text-5xl">
             {project.name}
           </h1>
@@ -53,14 +58,7 @@ export default async function ProjectDetailPage({
               {project.recipient && project.giftDate && " · "}
               {project.giftDate && (
                 <>
-                  by{" "}
-                  <span className="text-ink">
-                    {new Date(project.giftDate).toLocaleDateString(undefined, {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })}
-                  </span>
+                  needed by <span className="text-ink">{formatDay(project.giftDate)}</span>
                 </>
               )}
             </p>
@@ -72,6 +70,19 @@ export default async function ProjectDetailPage({
       </header>
 
       <ProjectEditor project={project} />
+
+      {(project.notes || project.finishedAt) && (
+        <section className="card space-y-2 p-6">
+          {project.finishedAt && (
+            <p className="text-sm text-muted">
+              Finished <span className="text-ink">{formatDay(project.finishedAt)}</span>
+            </p>
+          )}
+          {project.notes && <p className="whitespace-pre-wrap text-ink">{project.notes}</p>}
+        </section>
+      )}
+
+      <ProjectDetailsForm project={project} patterns={patterns} />
 
       <ProjectAllocationEditor
         project={project}

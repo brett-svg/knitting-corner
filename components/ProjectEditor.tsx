@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import clsx from "clsx";
 import type { Project } from "@/lib/mock";
+import { STATUS_LABEL, formatDay, localToday } from "@/lib/wording";
 
 const STATUSES = ["Planned", "Active", "Paused", "Completed"] as const;
 
@@ -42,7 +43,13 @@ export function ProjectEditor({ project }: { project: Project }) {
               key={s}
               onClick={() => {
                 setStatus(s);
-                patch({ status: s });
+                // Finishing fills the bar and records today's date where you are.
+                if (s === "Completed") {
+                  setProgress(1);
+                  patch({ status: s, progress: 1, finishedOn: localToday() });
+                } else {
+                  patch({ status: s });
+                }
               }}
               className={clsx(
                 "rounded-full px-3.5 py-1.5 text-xs font-medium transition",
@@ -51,7 +58,7 @@ export function ProjectEditor({ project }: { project: Project }) {
                   : "border border-border bg-white text-muted hover:text-ink"
               )}
             >
-              {s}
+              {STATUS_LABEL[s]}
             </button>
           ))}
         </div>
@@ -60,7 +67,7 @@ export function ProjectEditor({ project }: { project: Project }) {
             ? "Saving…"
             : savedAt
               ? `Saved at ${savedAt}`
-              : `Updated ${project.updatedAt}`}
+              : `Updated ${formatDay(project.updatedAt)}`}
         </p>
       </div>
 

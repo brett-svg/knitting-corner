@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import clsx from "clsx";
 import type { Project, Yarn } from "@/lib/mock";
 import { YarnSwatch } from "@/components/YarnSwatch";
+import { STATUS_LABEL, plural } from "@/lib/wording";
 
 type StatusFilter = "All" | Project["status"];
 
@@ -76,7 +77,7 @@ export function ProjectsClient({
                   : "border border-border bg-white/70 text-muted hover:text-ink"
               )}
             >
-              {s}{" "}
+              {s === "All" ? "All" : STATUS_LABEL[s]}{" "}
               <span className={clsx("opacity-70", status === s && "opacity-90")}>
                 · {counts[s]}
               </span>
@@ -99,7 +100,7 @@ export function ProjectsClient({
       ) : filtered.length === 0 ? (
         <div className="card flex flex-col items-center gap-2 py-12 text-center">
           <div className="h-10 w-10 rounded-full bg-grad-warm opacity-70" />
-          <p className="font-display text-xl">No {status.toLowerCase()} projects</p>
+          <p className="font-display text-xl">No {status === "All" ? "" : STATUS_LABEL[status].toLowerCase()} projects</p>
         </div>
       ) : (
         <div className="grid gap-5 md:grid-cols-2">
@@ -120,10 +121,10 @@ export function ProjectsClient({
                     <p className="font-display text-2xl tracking-tight">
                       {p.name}
                     </p>
-                    <span className="chip">{p.status}</span>
+                    <span className="chip">{STATUS_LABEL[p.status]}</span>
                   </div>
                   <p className="text-sm text-muted">
-                    Pattern by {p.pattern}
+                    {p.patternName ?? "No pattern"}
                     {p.recipient && (
                       <>
                         {" · "}for{" "}
@@ -147,8 +148,8 @@ export function ProjectsClient({
                       ))}
                     </div>
                     <p className="ml-auto text-xs text-muted">
-                      {linked.length} skein{linked.length === 1 ? "" : "s"}{" "}
-                      reserved
+                      {plural(linked.length, "yarn")}
+                      {p.status === "Active" && linked.length > 0 ? " reserved" : ""}
                     </p>
                   </div>
                 </div>

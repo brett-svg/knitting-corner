@@ -115,7 +115,7 @@ export async function getYarn(id: string): Promise<Yarn | null> {
 // ── Projects ──────────────────────────────────────────────────────────────
 
 type ProjectWithRels = ProjectRow & {
-  pattern: { name: string; designer: string | null } | null;
+  pattern: { name: string; designer: string | null; requiredYardage: number | null } | null;
   projectYarns: { yarnId: string }[];
 };
 
@@ -134,6 +134,7 @@ function rowToProject(p: ProjectWithRels): Project {
     finishedAt: p.finishedAt,
     patternId: p.patternId,
     patternName: p.pattern?.name ?? null,
+    patternYardage: p.pattern?.requiredYardage ?? null,
     notes: p.notes,
     imageUrl: fileUrl(p.imageKey),
   };
@@ -152,7 +153,12 @@ async function loadProjects(userId: string, ids?: string[]): Promise<Project[]> 
   const [patternRows, linkRows] = await Promise.all([
     patternIds.length
       ? db()
-          .select({ id: patterns.id, name: patterns.name, designer: patterns.designer })
+          .select({
+            id: patterns.id,
+            name: patterns.name,
+            designer: patterns.designer,
+            requiredYardage: patterns.requiredYardage,
+          })
           .from(patterns)
           .where(and(eq(patterns.userId, userId), inArray(patterns.id, patternIds)))
       : Promise.resolve([]),

@@ -56,6 +56,7 @@ function toPayload(key: keyof Values, v: string): unknown {
     }
     case "storage_location_id":
     case "notes":
+    case "weight_category":
       return s || null;
     default:
       return s;
@@ -128,7 +129,10 @@ export function YarnDetails({
   }
 
   async function remove() {
-    if (!confirm(`Delete ${yarn.brand} ${yarn.colorway}? This can't be undone.`)) return;
+    const name = [yarn.colorway, [yarn.brand, yarn.productLine].filter(Boolean).join(" ")]
+      .filter(Boolean)
+      .join(", ");
+    if (!confirm(`Delete ${name || "this yarn"}? It's also removed from any projects. This can't be undone.`)) return;
     setBusy(true);
     setError(null);
     try {
@@ -174,8 +178,8 @@ export function YarnDetails({
           value={values.product_line}
           onChange={set("product_line")}
           changed={isChanged("product_line")}
-          placeholder="Product line"
-          aria-label="Product line"
+          placeholder="Yarn"
+          aria-label="Yarn"
           className="uppercase tracking-[0.18em]"
         />
       </div>
@@ -211,7 +215,7 @@ export function YarnDetails({
           changed={isChanged("skeins")}
         />
         <SpecInput
-          label="Yds / skein"
+          label="Yards / skein"
           suffix="yds"
           type="number"
           value={values.yardage}
@@ -228,7 +232,7 @@ export function YarnDetails({
         />
         <Spec label="Total" value={`${total.toLocaleString()} yds`} />
         <SpecInput
-          label="Skein weight"
+          label="Grams / skein"
           suffix="g"
           type="number"
           value={values.skein_weight_grams}
@@ -246,15 +250,15 @@ export function YarnDetails({
           value={values.weight_category}
           onChange={set("weight_category")}
           changed={isChanged("weight_category")}
-          options={WEIGHTS.map((w) => ({ value: w, label: w }))}
+          options={[{ value: "", label: "Unknown" }, ...WEIGHTS.map((w) => ({ value: w, label: w }))]}
         />
         <SpecSelect
-          label="Storage"
+          label="Bin"
           value={values.storage_location_id}
           onChange={set("storage_location_id")}
           changed={isChanged("storage_location_id")}
           options={[
-            { value: "", label: "—" },
+            { value: "", label: "Not in a bin" },
             ...locations.map((l) => ({ value: l.id, label: l.name })),
           ]}
           className="col-span-2 sm:col-span-2"

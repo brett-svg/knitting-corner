@@ -7,6 +7,7 @@ import clsx from "clsx";
 import type { Yarn, WeightCategory, StorageLocation } from "@/lib/mock";
 import { YarnCard } from "@/components/YarnCard";
 import { addedDays, formatDay, localAddedDay } from "@/lib/stash-select";
+import { plural } from "@/lib/wording";
 
 const weights: WeightCategory[] = [
   "Lace",
@@ -188,7 +189,7 @@ export function StashClient({
             Your <span className="italic text-grad">stash</span>
           </h1>
           <p className="mt-2 text-muted">
-            {filtered.length} of {yarns.length} skeins shown
+            {filtered.length} of {plural(yarns.length, "yarn")} shown
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -243,7 +244,7 @@ export function StashClient({
           <Pill
             active={availability === "all"}
             onClick={() => setAvailability("all")}
-            label="Any"
+            label="All"
           />
           <Pill
             active={availability === "available"}
@@ -288,7 +289,7 @@ export function StashClient({
             <option value="weight">Weight (Lace → Bulky)</option>
             <option value="brand">Brand</option>
             <option value="colorway">Colorway</option>
-            <option value="yardage">Total yardage</option>
+            <option value="yardage">Most yardage</option>
           </select>
         </label>
       </div>

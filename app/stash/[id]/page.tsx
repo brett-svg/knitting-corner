@@ -11,6 +11,7 @@ import { PatternCard } from "@/components/PatternCard";
 import { RavelrySuggestions } from "@/components/RavelrySuggestions";
 import { ravelrySuggestionsEnabled } from "@/lib/pattern-suggestions";
 import { libraryMatches } from "@/lib/suggestions";
+import { STATUS_LABEL, plural } from "@/lib/wording";
 
 export const dynamic = "force-dynamic";
 
@@ -115,8 +116,7 @@ export default async function YarnDetailPage({
             In use
           </p>
           <h2 className="mt-1 font-display text-3xl tracking-tight">
-            Reserved across {projects.length} project
-            {projects.length === 1 ? "" : "s"}
+            Used in {plural(projects.length, "project")}
           </h2>
           <ul className="mt-4 grid gap-3 md:grid-cols-2">
             {projects.map((p) => (
@@ -134,7 +134,9 @@ export default async function YarnDetailPage({
                       {p.name}
                     </span>
                     <span className="block truncate text-xs text-muted">
-                      {p.pattern} · {p.status} · {Math.round(p.progress * 100)}%
+                      {[p.patternName, STATUS_LABEL[p.status], `${Math.round(p.progress * 100)}%`]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
                   </span>
                 </Link>

@@ -143,7 +143,7 @@ export function PatternEditor({ pattern }: { pattern: Pattern }) {
         </label>
         <Field
           name="required_yardage"
-          label="Required yardage"
+          label="Yardage needed"
           type="number"
           defaultValue={pattern.requiredYardage?.toString() ?? ""}
         />

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import type { Hook, Needle, Notion, StorageLocation } from "@/lib/mock";
+import { HOOK_SIZES, NEEDLE_SIZES, NEEDLE_TYPE_LABEL, plural, toolSize } from "@/lib/wording";
 
 type Tab = "needles" | "hooks" | "notions" | "locations";
 
@@ -32,10 +33,9 @@ export function ToolsClient({
             Your <span className="italic text-grad">tools</span>
           </h1>
           <p className="mt-2 text-muted">
-            {needles.length} needle set{needles.length === 1 ? "" : "s"} ·{" "}
-            {hooks.length} hook{hooks.length === 1 ? "" : "s"} ·{" "}
-            {notions.length} notion{notions.length === 1 ? "" : "s"} ·{" "}
-            {locations.length} location{locations.length === 1 ? "" : "s"}
+            {plural(needles.reduce((n, x) => n + x.quantity, 0), "needle")} ·{" "}
+            {plural(hooks.reduce((n, x) => n + x.quantity, 0), "hook")} ·{" "}
+            {plural(notions.length, "notion")} · {plural(locations.length, "bin")}
           </p>
         </div>
         <button
@@ -55,13 +55,13 @@ export function ToolsClient({
               setAdding(false);
             }}
             className={clsx(
-              "rounded-full px-4 py-1.5 text-sm font-medium capitalize transition",
+              "rounded-full px-4 py-1.5 text-sm font-medium transition",
               tab === t
                 ? "bg-grad-signature text-white shadow-glow"
                 : "border border-border bg-white/70 text-muted hover:text-ink"
             )}
           >
-            {t}
+            {TAB_LABEL[t]}
           </button>
         ))}
       </div>
@@ -75,6 +75,13 @@ export function ToolsClient({
     </div>
   );
 }
+
+const TAB_LABEL: Record<Tab, string> = {
+  needles: "Needles",
+  hooks: "Hooks",
+  notions: "Notions",
+  locations: "Bins",
+};
 
 function AddForm({ kind, onDone }: { kind: Tab; onDone: () => void }) {
   const router = useRouter();
@@ -98,15 +105,22 @@ function AddForm({ kind, onDone }: { kind: Tab; onDone: () => void }) {
           kind === "needles" ? "needle" : kind === "hooks" ? "hook" : "notion",
         quantity: fd.get("quantity") || 1,
       };
+      if (kind === "needles" || kind === "hooks") {
+        const list = kind === "needles" ? NEEDLE_SIZES : HOOK_SIZES;
+        const size = list.find((s) => String(s.mm) === fd.get("size"));
+        if (!size) {
+          setError("Choose a size.");
+          setBusy(false);
+          return;
+        }
+        payload.sizeUs = size.us;
+        payload.sizeMm = size.mm;
+      }
       if (kind === "needles") {
-        payload.sizeUs = fd.get("sizeUs");
-        payload.sizeMm = fd.get("sizeMm");
         payload.type = fd.get("type");
         payload.lengthCm = fd.get("lengthCm");
         payload.material = fd.get("material");
       } else if (kind === "hooks") {
-        payload.sizeUs = fd.get("sizeUs");
-        payload.sizeMm = fd.get("sizeMm");
         payload.material = fd.get("material");
       } else {
         payload.name = fd.get("name");
@@ -135,19 +149,19 @@ function AddForm({ kind, onDone }: { kind: Tab; onDone: () => void }) {
       {kind === "needles" && (
         <>
           <Row>
-            <Field name="sizeUs" label="Size (US)" placeholder="US 6" />
-            <Field name="sizeMm" label="Size (mm)" placeholder="4.0" />
-          </Row>
-          <Row>
+            <SizeSelect sizes={NEEDLE_SIZES} />
             <Select
               name="type"
               label="Type"
-              options={["", "circular", "dpn", "interchangeable", "straight"]}
+              options={["circular", "interchangeable", "dpn", "straight"]}
+              labels={NEEDLE_TYPE_LABEL}
             />
-            <Field name="lengthCm" label="Length (cm)" placeholder="80" />
           </Row>
           <Row>
+            <Field name="lengthCm" label="Length (cm)" placeholder="80" />
             <Field name="material" label="Material" placeholder="Wood" />
+          </Row>
+          <Row>
             <Field name="quantity" label="Quantity" placeholder="1" />
           </Row>
         </>
@@ -155,11 +169,10 @@ function AddForm({ kind, onDone }: { kind: Tab; onDone: () => void }) {
       {kind === "hooks" && (
         <>
           <Row>
-            <Field name="sizeUs" label="Size (US)" placeholder="H/8" />
-            <Field name="sizeMm" label="Size (mm)" placeholder="5.0" />
+            <SizeSelect sizes={HOOK_SIZES} />
+            <Field name="material" label="Material" placeholder="Aluminum" />
           </Row>
           <Row>
-            <Field name="material" label="Material" placeholder="Aluminum" />
             <Field name="quantity" label="Quantity" placeholder="1" />
           </Row>
         </>
@@ -201,20 +214,17 @@ function NeedlesTable({ rows }: { rows: Needle[] }) {
         {rows.map((n) => (
           <li
             key={n.id}
-            className="grid grid-cols-[1.4fr_1fr_1fr_1fr_0.6fr] items-center gap-3 px-5 py-3"
+            className="grid grid-cols-[1.4fr_1fr_0.8fr_1fr_1.3fr] items-center gap-3 px-5 py-3"
           >
-            <span className="font-display">
-              {n.sizeUs ?? "—"}{" "}
-              <span className="text-muted">
-                {n.sizeMm ? `· ${n.sizeMm}mm` : ""}
-              </span>
+            <span className="font-display">{toolSize(n.sizeUs, n.sizeMm) || "—"}</span>
+            <span className="text-sm text-muted">
+              {n.type ? (NEEDLE_TYPE_LABEL[n.type] ?? n.type) : "—"}
             </span>
-            <span className="text-sm capitalize text-muted">{n.type ?? "—"}</span>
             <span className="text-sm text-muted">
               {n.lengthCm ? `${n.lengthCm} cm` : "—"}
             </span>
             <span className="text-sm text-muted">{n.material ?? "—"}</span>
-            <span className="text-right text-sm">×{n.quantity}</span>
+            <QuantityCell kind="needle" id={n.id} quantity={n.quantity} />
           </li>
         ))}
       </ul>
@@ -231,16 +241,11 @@ function HooksTable({ rows }: { rows: Hook[] }) {
         {rows.map((h) => (
           <li
             key={h.id}
-            className="grid grid-cols-[1.4fr_1.4fr_0.6fr] items-center gap-3 px-5 py-3"
+            className="grid grid-cols-[1.4fr_1.4fr_1.3fr] items-center gap-3 px-5 py-3"
           >
-            <span className="font-display">
-              {h.sizeUs ?? "—"}{" "}
-              <span className="text-muted">
-                {h.sizeMm ? `· ${h.sizeMm}mm` : ""}
-              </span>
-            </span>
+            <span className="font-display">{toolSize(h.sizeUs, h.sizeMm) || "—"}</span>
             <span className="text-sm text-muted">{h.material ?? "—"}</span>
-            <span className="text-right text-sm">×{h.quantity}</span>
+            <QuantityCell kind="hook" id={h.id} quantity={h.quantity} />
           </li>
         ))}
       </ul>
@@ -257,10 +262,10 @@ function NotionsTable({ rows }: { rows: Notion[] }) {
         {rows.map((n) => (
           <li
             key={n.id}
-            className="grid grid-cols-[1fr_0.4fr] items-center gap-3 px-5 py-3"
+            className="grid grid-cols-[1fr_1.3fr] items-center gap-3 px-5 py-3"
           >
             <span className="font-display">{n.name}</span>
-            <span className="text-right text-sm">×{n.quantity}</span>
+            <QuantityCell kind="notion" id={n.id} quantity={n.quantity} />
           </li>
         ))}
       </ul>
@@ -276,7 +281,7 @@ function LocationsTable({ rows }: { rows: StorageLocation[] }) {
 
   if (rows.length === 0)
     return (
-      <Empty msg="No locations yet — add one to start organizing your stash." />
+      <Empty msg="No bins yet. Make one for each box, drawer or shelf, then file yarn in it." />
     );
 
   async function rename(id: string) {
@@ -295,7 +300,7 @@ function LocationsTable({ rows }: { rows: StorageLocation[] }) {
   }
 
   async function remove(id: string) {
-    if (!confirm("Delete this location? Yarn previously stored there will lose the label.")) return;
+    if (!confirm("Delete this bin? Yarn in it stays in your stash, without a bin.")) return;
     setBusy(true);
     const res = await fetch(`/api/locations/${id}`, { method: "DELETE" });
     setBusy(false);
@@ -417,10 +422,12 @@ function Select({
   name,
   label,
   options,
+  labels = {},
 }: {
   name: string;
   label: string;
   options: string[];
+  labels?: Record<string, string>;
 }) {
   return (
     <label className="block text-sm">
@@ -429,15 +436,102 @@ function Select({
       </span>
       <select
         name={name}
-        defaultValue=""
+        defaultValue={options[0] ?? ""}
         className="mt-1.5 w-full appearance-none rounded-xl border border-border bg-white px-3.5 py-2.5 text-ink outline-none transition focus:border-accent-lavender focus:shadow-[0_0_0_4px_rgba(192,132,252,0.15)]"
       >
         {options.map((o) => (
           <option key={o} value={o}>
-            {o || "—"}
+            {labels[o] ?? (o || "—")}
           </option>
         ))}
       </select>
     </label>
+  );
+}
+
+// A standard needle or hook size, as the app offers them.
+function SizeSelect({ sizes }: { sizes: { mm: number; us: string }[] }) {
+  return (
+    <label className="block flex-1 text-sm">
+      <span className="text-xs font-medium uppercase tracking-wider text-muted">Size</span>
+      <select
+        name="size"
+        required
+        defaultValue=""
+        className="mt-1.5 w-full appearance-none rounded-xl border border-border bg-white px-3.5 py-2.5 text-ink outline-none transition focus:border-accent-lavender"
+      >
+        <option value="" disabled>
+          Choose…
+        </option>
+        {sizes.map((s) => (
+          <option key={s.mm} value={String(s.mm)}>
+            {toolSize(s.us, s.mm)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+// How many you have, with − / + and delete. Saves each change, like the app.
+function QuantityCell({ kind, id, quantity }: { kind: "needle" | "hook" | "notion"; id: string; quantity: number }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function send(method: "PATCH" | "DELETE", value?: number) {
+    setBusy(true);
+    setError(null);
+    const res =
+      method === "PATCH"
+        ? await fetch("/api/tools", {
+            method,
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ kind, id, quantity: value }),
+          })
+        : await fetch(`/api/tools?kind=${kind}&id=${encodeURIComponent(id)}`, { method });
+    setBusy(false);
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      setError(json.error ?? "Couldn't save");
+      return;
+    }
+    router.refresh();
+  }
+
+  return (
+    <span className="flex items-center justify-end gap-1.5">
+      {error && <span className="text-xs text-accent-rose">{error}</span>}
+      <button
+        type="button"
+        disabled={busy || quantity <= 1}
+        onClick={() => send("PATCH", quantity - 1)}
+        aria-label="One fewer"
+        className="h-8 w-8 rounded-full border border-border text-ink disabled:opacity-40"
+      >
+        −
+      </button>
+      <span className="w-8 text-center text-sm tabular-nums">{quantity}</span>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => send("PATCH", quantity + 1)}
+        aria-label="One more"
+        className="h-8 w-8 rounded-full border border-border text-ink disabled:opacity-40"
+      >
+        +
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => {
+          if (confirm("Delete this? This can't be undone.")) send("DELETE");
+        }}
+        aria-label="Delete"
+        className="ml-1 h-8 rounded-full px-2 text-xs text-muted hover:text-accent-rose"
+      >
+        Delete
+      </button>
+    </span>
   );
 }

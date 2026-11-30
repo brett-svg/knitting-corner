@@ -69,14 +69,14 @@ export default async function PatternDetailPage({
           <dl className="mt-6 grid grid-cols-2 gap-3">
             <Spec label="Weight" value={pattern.yarnWeight ?? "—"} />
             <Spec
-              label="Required"
+              label="Yardage needed"
               value={
                 pattern.requiredYardage
                   ? `${pattern.requiredYardage.toLocaleString()} yds`
                   : "—"
               }
             />
-            <Spec label="Needles" value={pattern.needleSize ?? "—"} />
+            <Spec label="Needle size" value={pattern.needleSize ?? "—"} />
             <Spec
               label="Source"
               value={
@@ -110,8 +110,8 @@ export default async function PatternDetailPage({
                 Open link →
               </a>
             )}
-            <Link href="/projects" className="btn-ghost">
-              Start project
+            <Link href={`/projects/new?pattern=${pattern.id}`} className="btn-ghost">
+              Start a project
             </Link>
           </div>
 
@@ -131,7 +131,7 @@ export default async function PatternDetailPage({
         pattern.recommendedYarn) && (
         <section className="card grid gap-3 p-5 md:grid-cols-2">
           {pattern.garmentType && (
-            <Detail label="Type" value={pattern.garmentType} />
+            <Detail label="Garment type" value={pattern.garmentType} />
           )}
           {pattern.construction && (
             <Detail label="Construction" value={pattern.construction} />

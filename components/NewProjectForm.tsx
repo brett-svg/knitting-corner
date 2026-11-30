@@ -5,21 +5,24 @@ import { useState } from "react";
 import clsx from "clsx";
 import type { Pattern, Yarn } from "@/lib/mock";
 import { YarnSwatch } from "@/components/YarnSwatch";
+import { STATUS_LABEL, localToday } from "@/lib/wording";
 
 const STATUSES = ["Planned", "Active", "Paused", "Completed"] as const;
 
 export function NewProjectForm({
   patterns,
   yarns,
+  initialPattern = null,
 }: {
   patterns: Pattern[];
   yarns: Yarn[];
+  initialPattern?: Pattern | null;
 }) {
   const router = useRouter();
-  const [name, setName] = useState("");
-  const [patternId, setPatternId] = useState<string>("");
+  const [name, setName] = useState(initialPattern?.name ?? "");
+  const [patternId, setPatternId] = useState<string>(initialPattern?.id ?? "");
   const [yarnIds, setYarnIds] = useState<string[]>([]);
-  const [status, setStatus] = useState<(typeof STATUSES)[number]>("Active");
+  const [status, setStatus] = useState<(typeof STATUSES)[number]>("Planned");
   const [notes, setNotes] = useState("");
   const [recipient, setRecipient] = useState("");
   const [giftDate, setGiftDate] = useState("");
@@ -57,6 +60,7 @@ export function NewProjectForm({
           notes: notes || null,
           recipient: recipient || null,
           giftDate: giftDate || null,
+          ...(status === "Completed" ? { finishedOn: localToday() } : {}),
         }),
       });
       const json = await res.json();
@@ -130,7 +134,9 @@ export function NewProjectForm({
                 className="mt-1.5 w-full appearance-none rounded-xl border border-border bg-white px-3.5 py-2.5 text-ink outline-none transition focus:border-accent-lavender focus:shadow-[0_0_0_4px_rgba(192,132,252,0.15)]"
               >
                 {STATUSES.map((s) => (
-                  <option key={s}>{s}</option>
+                  <option key={s} value={s}>
+                    {STATUS_LABEL[s]}
+                  </option>
                 ))}
               </select>
             </label>

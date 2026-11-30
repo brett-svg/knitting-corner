@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getProjects, getStats, getYarns } from "@/lib/data";
 import { getUser } from "@/lib/auth";
 import { YarnCard } from "@/components/YarnCard";
+import { STATUS_LABEL, formatDay } from "@/lib/wording";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +52,7 @@ export default async function Home() {
 
         <div className="mt-7 flex flex-wrap items-center gap-3">
           <Link href="/stash/add/scan" className="btn-grad">
-            <CameraIcon /> Scan a label
+            <CameraIcon /> Add yarn
           </Link>
           <Link href="/stash" className="btn-ghost">
             Browse stash →
@@ -60,20 +61,20 @@ export default async function Home() {
 
         <dl className="mt-10 grid grid-cols-2 gap-3 md:grid-cols-4">
           <Stat label="Skeins" value={stats.skeins} />
-          <Stat label="Total yardage" value={stats.yardage.toLocaleString()} />
+          <Stat label="Total yards" value={stats.yardage.toLocaleString()} />
           <Stat label="Brands" value={stats.brands} />
-          <Stat label="Active projects" value={stats.projects} />
+          <Stat label="On the needles" value={stats.projects} />
         </dl>
       </section>
 
       <section>
         <SectionHeader
           eyebrow="On the needles"
-          title="Active projects"
+          title="Continue knitting"
           href="/projects"
         />
         {active.length === 0 ? (
-          <EmptyCard text="No active projects yet — start one from a pattern." />
+          <EmptyCard text="Nothing on the needles. Time to cast on?" />
         ) : (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             {active.map((p) => (
@@ -90,17 +91,13 @@ export default async function Home() {
                     <p className="font-display text-2xl tracking-tight">
                       {p.name}
                     </p>
-                    <span className="chip">{p.status}</span>
+                    <span className="chip">{STATUS_LABEL[p.status]}</span>
                   </div>
-                  <p className="text-sm text-muted">Pattern by {p.pattern}</p>
+                  {p.patternName && <p className="text-sm text-muted">{p.patternName}</p>}
                   <ProgressBar value={p.progress} />
                   <div className="flex items-center justify-between pt-1">
                     <p className="text-xs text-muted">
-                      Updated{" "}
-                      {new Date(p.updatedAt).toLocaleDateString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                      })}
+                      Updated {formatDay(p.updatedAt)}
                     </p>
                     <Link
                       href={`/projects/${p.id}`}
