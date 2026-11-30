@@ -10,6 +10,19 @@ final class StashStore {
     private(set) var isRefreshing = false
     private(set) var errorMessage: String?
     private(set) var hasLoadedOnce = false
+    /// Storage bins, for the bin picker when adding yarn.
+    private(set) var locations: [StorageLocationDTO] = []
+
+    /// Deletes a yarn on the server, then from the phone. The server also takes it out of any projects.
+    func delete(_ id: String, api: APIClient, context: ModelContext) async throws {
+        try await api.deleteYarn(id: id)
+        try? StashSync.remove(id: id, from: context)
+    }
+
+    /// Shows a failed action (like a delete from the grid) in the stash's error row.
+    func report(_ error: Error) {
+        errorMessage = error.localizedDescription
+    }
 
     func refresh(api: APIClient, context: ModelContext, auth: AuthModel) async {
         guard !isRefreshing else { return }
@@ -18,6 +31,7 @@ final class StashStore {
         do {
             let response = try await api.yarns()
             try StashSync.apply(response.yarns, to: context)
+            locations = response.locations
             errorMessage = nil
             hasLoadedOnce = true
         } catch {

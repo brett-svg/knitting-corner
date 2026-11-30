@@ -20,6 +20,24 @@ enum StashSync {
         try context.save()
     }
 
+    /// Stores one yarn as the server now has it, e.g. right after an edit.
+    static func upsert(_ dto: YarnDTO, in context: ModelContext) throws {
+        let id = dto.id
+        let found = try context.fetch(FetchDescriptor<StashYarn>(predicate: #Predicate { $0.id == id }))
+        if let yarn = found.first {
+            yarn.update(from: dto)
+        } else {
+            context.insert(StashYarn(dto))
+        }
+        try context.save()
+    }
+
+    /// Drops one yarn from the phone, e.g. right after deleting it on the server.
+    static func remove(id: String, from context: ModelContext) throws {
+        try context.delete(model: StashYarn.self, where: #Predicate { $0.id == id })
+        try context.save()
+    }
+
     /// Removes every cached yarn. Called on sign-out so the next person sees nothing.
     static func wipe(_ context: ModelContext) throws {
         try context.delete(model: StashYarn.self)

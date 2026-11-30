@@ -9,16 +9,21 @@ struct StashResults: View {
     let filter: StashFilter
     let layout: StashLayout
     let zoom: Namespace.ID
+    var onEdit: (StashYarn) -> Void = { _ in }
+    var onDelete: (StashYarn) -> Void = { _ in }
 
     /// Stored as a plain `Query` rather than with the `@Query` macro, because the macro needs a
     /// fixed `sectionBy:` and grouping here changes at runtime. SwiftUI still keeps it live.
     private let query: Query<StashYarn, SectionedResults<StashYarn, String>>
     private var sections: SectionedResults<StashYarn, String> { query.wrappedValue }
 
-    init(filter: StashFilter, layout: StashLayout, zoom: Namespace.ID) {
+    init(filter: StashFilter, layout: StashLayout, zoom: Namespace.ID,
+         onEdit: @escaping (StashYarn) -> Void = { _ in }, onDelete: @escaping (StashYarn) -> Void = { _ in }) {
         self.filter = filter
         self.layout = layout
         self.zoom = zoom
+        self.onEdit = onEdit
+        self.onDelete = onDelete
         query = Query(filter: filter.predicate, sort: filter.sortDescriptors,
                        animation: .default, sectionBy: filter.grouping.sectionKey)
     }
@@ -47,6 +52,7 @@ struct StashResults: View {
                             }
                             .buttonStyle(.plain)
                             .matchedTransitionSource(id: yarn.id, in: zoom)
+                            .contextMenu { actions(for: yarn) }
                         }
                     }
                 } header: {
@@ -74,6 +80,12 @@ struct StashResults: View {
         .accessibilityAddTraits(.isHeader)
     }
 
+    /// Long-press actions on a yarn. VoiceOver offers them in the Actions rotor.
+    @ViewBuilder private func actions(for yarn: StashYarn) -> some View {
+        Button("Edit", systemImage: "pencil") { onEdit(yarn) }
+        Button("Delete", systemImage: "trash", role: .destructive) { onDelete(yarn) }
+    }
+
     // MARK: Palette
 
     /// Every yarn as a color dot, ordered around the color wheel, ignoring grouping and sort.
@@ -88,6 +100,7 @@ struct StashResults: View {
                 }
                 .buttonStyle(.plain)
                 .matchedTransitionSource(id: yarn.id, in: zoom)
+                .contextMenu { actions(for: yarn) }
                 .accessibilityLabel([yarn.title, yarn.colorway].filter { !$0.isEmpty }.joined(separator: ", "))
             }
         }

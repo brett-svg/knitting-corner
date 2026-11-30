@@ -3,22 +3,34 @@ import SwiftUI
 
 /// Everything about one yarn: big photo, the label facts, where it's stored,
 /// and which projects use it. Reads the offline copy; projects load from the server.
+/// Edit opens `YarnEditSheet`; Delete is in the More menu.
 struct YarnDetailView: View {
     let yarnID: String
+    let store: StashStore
 
     @Environment(AuthModel.self) private var auth
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
     @Query private var matches: [StashYarn]
     @State private var projects: [ProjectSummary]?
     @State private var projectsError: String?
+    @State private var isEditing = false
+    @State private var isConfirmingDelete = false
+    @State private var isDeleting = false
+    @State private var deleteError: String?
 
-    init(yarnID: String) {
+    init(yarnID: String, store: StashStore) {
         self.yarnID = yarnID
+        self.store = store
         _matches = Query(filter: #Predicate<StashYarn> { $0.id == yarnID })
     }
 
     var body: some View {
         if let yarn = matches.first {
             content(yarn)
+        } else if isDeleting {
+            // Gone from the phone while the screen slides away; don't flash "Not Found".
+            Color.clear
         } else {
             ContentUnavailableView("Yarn Not Found", systemImage: "questionmark.circle",
                                    description: Text("It may have been deleted on the website."))
@@ -27,6 +39,9 @@ struct YarnDetailView: View {
 
     private func content(_ yarn: StashYarn) -> some View {
         List {
+            if let deleteError {
+                Section { ErrorRow(message: deleteError) }
+            }
             Section {
                 YarnPhoto(path: yarn.imagePath, swatchHexes: yarn.swatchHexes)
                     .aspectRatio(4 / 3, contentMode: .fit)
@@ -119,6 +134,51 @@ struct YarnDetailView: View {
         .navigationTitle(yarn.colorway.isEmpty ? yarn.title : yarn.colorway)
         .navigationBarTitleDisplayMode(.inline)
         .task { await loadProjects() }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Edit") { isEditing = true }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu("More", systemImage: "ellipsis") {
+                    Button("Delete Yarn", systemImage: "trash", role: .destructive) {
+                        isConfirmingDelete = true
+                    }
+                }
+            }
+        }
+        .confirmationDialog(deleteTitle(yarn), isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { Task { await delete() } }
+        } message: {
+            Text(deleteMessage)
+        }
+        .sheet(isPresented: $isEditing) {
+            YarnEditSheet(yarn: yarn, locations: store.locations)
+        }
+        .disabled(isDeleting)
+    }
+
+    private func deleteTitle(_ yarn: StashYarn) -> String {
+        let name = [yarn.title, yarn.colorway].filter { !$0.isEmpty }.joined(separator: " ")
+        return String(localized: "Delete \(name.isEmpty ? String(localized: "this yarn") : name)?")
+    }
+
+    private var deleteMessage: String {
+        let count = projects?.count ?? 0
+        return count == 0
+            ? String(localized: "This can't be undone.")
+            : String(localized: "It's also removed from \(Plural.projects(count)). This can't be undone.")
+    }
+
+    private func delete() async {
+        isDeleting = true
+        do {
+            try await store.delete(yarnID, api: auth.api, context: context)
+            dismiss()
+        } catch {
+            isDeleting = false
+            deleteError = error.localizedDescription
+            auth.handle(error)
+        }
     }
 
     private func loadProjects() async {

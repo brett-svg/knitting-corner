@@ -19,6 +19,7 @@ final class StashYarn {
     var yardage: Int
     var meters: Int
     var skeinGrams: Int
+    var needleSize: String = ""
     var skeins: Int
     var totalYardage: Int
     var swatchHexes: [String]
@@ -58,6 +59,7 @@ final class StashYarn {
         yardage = dto.yardage
         meters = dto.meters
         skeinGrams = dto.skeinGrams
+        needleSize = dto.needleSize ?? ""
         skeins = dto.skeins
         totalYardage = dto.yardage * dto.skeins
         swatchHexes = Swatch.hexes(fromCSS: dto.swatch)

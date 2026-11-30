@@ -51,6 +51,7 @@ function rowToYarn(r: YarnRow, locationName: string | null = null): Yarn {
     yardage: r.yardage ?? 0,
     meters: r.meters ?? 0,
     skeinGrams: r.skeinWeightGrams ?? 0,
+    needleSize: r.needleSize ?? "",
     skeins: r.skeins ?? 1,
     storage: locationName ?? "",
     swatch: r.swatch ?? FALLBACK_GRADIENT,

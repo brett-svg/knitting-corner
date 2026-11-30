@@ -23,6 +23,8 @@ nonisolated struct YarnDTO: Codable, Equatable, Sendable, Identifiable {
     let reserved: Bool?
     let notes: String?
     let addedAtIso: String?
+    /// Missing from servers older than the edit screen, hence optional and last.
+    var needleSize: String?
 }
 
 nonisolated struct StorageLocationDTO: Codable, Equatable, Sendable, Identifiable {

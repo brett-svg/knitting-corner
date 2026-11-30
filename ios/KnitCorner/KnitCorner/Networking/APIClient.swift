@@ -58,6 +58,51 @@ final class APIClient {
         try await send("GET", "api/yarns/\(id)")
     }
 
+    // MARK: Adding yarn
+
+    /// Claude reads the label server-side (and matches it on Ravelry). The fallback when the
+    /// phone can't read it. `images` are JPEG data URLs.
+    func scanLabel(images: [String]) async throws -> ResolvedLabelResponse {
+        struct Body: Encodable { let images: [String] }
+        return try await send("POST", "api/scan-yarn-label", body: Body(images: images))
+    }
+
+    /// Matches a label the phone read against Ravelry. Only text is sent, no photo.
+    func resolveOnRavelry(_ label: YarnLabel) async throws -> ResolvedLabelResponse {
+        struct Body: Encodable { let label: YarnLabel }
+        return try await send("POST", "api/ravelry/resolve", body: Body(label: label))
+    }
+
+    func saveYarn(_ request: SaveYarnRequest) async throws -> SaveYarnResult {
+        struct Saved: Decodable { let id: String }
+        struct Conflict: Decodable { let duplicate: DuplicateYarn }
+        let (data, http) = try await exchange("POST", "api/yarns", body: request)
+        switch http.statusCode {
+        case 200..<300:
+            return .saved(id: try decode(Saved.self, from: data, context: "POST /api/yarns").id)
+        case 409:
+            return .duplicate(try decode(Conflict.self, from: data, context: "POST /api/yarns").duplicate)
+        default:
+            throw Self.error(status: http.statusCode, data: data)
+        }
+    }
+
+    func setSkeins(_ skeins: Int, forYarn id: String) async throws {
+        struct Body: Encodable { let skeins: Int }
+        let _: OKResponse = try await send("PATCH", "api/yarns/\(id)", body: Body(skeins: skeins))
+    }
+
+    // MARK: Editing yarn
+
+    /// Sends only the fields that changed, so an edit never overwrites something it didn't touch.
+    func updateYarn(id: String, _ patch: YarnPatch) async throws {
+        let _: OKResponse = try await send("PATCH", "api/yarns/\(id)", body: patch)
+    }
+
+    func deleteYarn(id: String) async throws {
+        let _: OKResponse = try await send("DELETE", "api/yarns/\(id)")
+    }
+
     /// A request for a private file (e.g. a yarn photo) with the Bearer token attached.
     /// `path` is the relative URL the server returns, like `/api/files/…`.
     /// The files never change, so a cached copy is always good.
@@ -75,6 +120,7 @@ final class APIClient {
     // MARK: Plumbing
 
     private struct NoBody: Encodable {}
+    private struct OKResponse: Decodable { let ok: Bool }
 
     private func send<Response: Decodable>(_ method: String, _ path: String) async throws -> Response {
         try await send(method, path, body: Optional<NoBody>.none)
@@ -83,6 +129,27 @@ final class APIClient {
     private func send<Body: Encodable, Response: Decodable>(
         _ method: String, _ path: String, body: Body?
     ) async throws -> Response {
+        let (data, http) = try await exchange(method, path, body: body)
+        guard (200..<300).contains(http.statusCode) else {
+            throw Self.error(status: http.statusCode, data: data)
+        }
+        return try decode(Response.self, from: data, context: "\(method) /\(path)")
+    }
+
+    private func decode<Response: Decodable>(_ type: Response.Type, from data: Data, context: String) throws -> Response {
+        do {
+            return try JSONDecoder().decode(Response.self, from: data)
+        } catch {
+            logger.error("\(context) returned undecodable JSON: \(error)")
+            throw APIError.invalidResponse
+        }
+    }
+
+    /// One round trip without interpreting the status code, for endpoints where a
+    /// non-2xx reply carries data (e.g. 409 duplicate on save).
+    private func exchange<Body: Encodable>(
+        _ method: String, _ path: String, body: Body?
+    ) async throws -> (Data, HTTPURLResponse) {
         var request = URLRequest(url: baseURL.appending(path: path))
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -104,15 +171,7 @@ final class APIClient {
         }
 
         guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
-        guard (200..<300).contains(http.statusCode) else {
-            throw Self.error(status: http.statusCode, data: data)
-        }
-        do {
-            return try JSONDecoder().decode(Response.self, from: data)
-        } catch {
-            logger.error("\(method) /\(path) returned undecodable JSON: \(error)")
-            throw APIError.invalidResponse
-        }
+        return (data, http)
     }
 
     private static func error(status: Int, data: Data) -> APIError {

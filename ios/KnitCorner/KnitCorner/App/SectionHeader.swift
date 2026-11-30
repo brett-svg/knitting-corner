@@ -8,6 +8,10 @@ struct SectionHeader: View {
 
     var body: some View {
         Text(title)
+            // An explicit text style so the header scales with Dynamic Type everywhere,
+            // rather than inheriting whatever the container sets.
+            .font(.headline)
+            .textCase(nil)
             .foregroundStyle(Color.primary.opacity(0.75))
             .accessibilityAddTraits(.isHeader)
     }

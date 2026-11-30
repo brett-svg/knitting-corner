@@ -18,6 +18,7 @@ export type Yarn = {
   yardage: number;
   meters: number;
   skeinGrams: number;
+  needleSize?: string;
   skeins: number;
   storage: string;
   swatch: string; // CSS background for the photo placeholder

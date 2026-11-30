@@ -12,6 +12,9 @@ struct StashView: View {
     @SceneStorage("stash.sort") private var sort = StashSort.recent
     @SceneStorage("stash.grouping") private var grouping = StashGrouping.none
     @Namespace private var zoom
+    @State private var isAddingYarn = false
+    @State private var editing: StashYarn?
+    @State private var deleting: StashYarn?
 
     private var effectiveFilter: StashFilter {
         var f = filter
@@ -29,7 +32,8 @@ struct StashView: View {
                         ErrorRow(message: message)
                             .padding(.horizontal)
                     }
-                    StashResults(filter: effectiveFilter, layout: layout, zoom: zoom)
+                    StashResults(filter: effectiveFilter, layout: layout, zoom: zoom,
+                                 onEdit: { editing = $0 }, onDelete: { deleting = $0 })
                 }
                 .padding(.bottom, 24)
             }
@@ -48,12 +52,30 @@ struct StashView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     optionsMenu
                 }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Add Yarn", systemImage: "plus") { isAddingYarn = true }
+                        .buttonStyle(.glassProminent)
+                }
                 AccountToolbarItem()
             }
             .refreshable { await refresh() }
             .task { await refresh() }
+            .sheet(isPresented: $isAddingYarn) {
+                AddYarnSheet(locations: store.locations) {
+                    Task { await refresh() }
+                }
+            }
+            .sheet(item: $editing) { yarn in
+                YarnEditSheet(yarn: yarn, locations: store.locations)
+            }
+            .confirmationDialog("Delete this yarn?", item: $deleting, titleVisibility: .visible) { yarn in
+                Button("Delete", role: .destructive) { Task { await delete(yarn) } }
+            } message: { yarn in
+                Text("\([yarn.title, yarn.colorway].filter { !$0.isEmpty }.joined(separator: " ")) will be deleted, along with its place in any projects. This can't be undone.")
+            }
             .navigationDestination(for: String.self) { id in
-                YarnDetailView(yarnID: id)
+                YarnDetailView(yarnID: id, store: store)
                     .navigationTransition(.zoom(sourceID: id, in: zoom))
             }
         }
@@ -75,6 +97,15 @@ struct StashView: View {
                 ForEach(StashAvailability.allCases) { Text($0.label).tag($0) }
             }
             .pickerStyle(.menu)
+        }
+    }
+
+    private func delete(_ yarn: StashYarn) async {
+        do {
+            try await store.delete(yarn.id, api: auth.api, context: context)
+        } catch {
+            store.report(error)
+            auth.handle(error)
         }
     }
 

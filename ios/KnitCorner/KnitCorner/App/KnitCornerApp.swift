@@ -7,6 +7,8 @@ struct KnitCornerApp: App {
     @State private var auth: AuthModel
     /// The on-device database (SwiftData) holding the offline copy of the stash.
     private let modelContainer: ModelContainer
+    private var labelReader: any LabelReader = OnDeviceLabelReader()
+    private var usesSampleLabelPhoto = false
 
     init() {
         let tokens = KeychainTokenStore()
@@ -15,6 +17,8 @@ struct KnitCornerApp: App {
         if CommandLine.arguments.contains("-uiTestSignedIn") {
             _auth = State(initialValue: UITestSupport.signedInAuthModel())
             modelContainer = Self.makeContainer(inMemory: true)
+            labelReader = UITestSupport.FakeLabelReader()
+            usesSampleLabelPhoto = true
             return
         }
         if CommandLine.arguments.contains("-resetSession") {
@@ -48,6 +52,8 @@ struct KnitCornerApp: App {
             RootView()
                 .environment(auth)
                 .modelContainer(modelContainer)
+                .environment(\.labelReader, labelReader)
+                .environment(\.usesSampleLabelPhoto, usesSampleLabelPhoto)
         }
     }
 }
