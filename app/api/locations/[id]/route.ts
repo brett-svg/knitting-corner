@@ -12,7 +12,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (fail) return fail;
   const { id } = await params;
 
-  const { name } = await req.json();
+  const { name } = await req.json().catch(() => ({}));
   const trimmed = String(name ?? "").trim();
   if (!trimmed) return NextResponse.json({ error: "Name required" }, { status: 400 });
 

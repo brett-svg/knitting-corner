@@ -1,7 +1,7 @@
 import { NextResponse, after } from "next/server";
 import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { notFound, requireUser, serverError } from "@/lib/api";
+import { notFound, ownedLocationId, requireUser, serverError } from "@/lib/api";
 import { runExtraction, storeImages, touchSession } from "@/lib/sessions";
 import { roundLabel, type YarnLabel } from "@/lib/yarn-label";
 
@@ -62,7 +62,7 @@ export async function PATCH(req: Request, { params }: Params) {
     if (typeof body.skeins === "number") update.skeins = Math.max(1, Math.round(body.skeins));
     if (typeof body.incrementSkeins === "number")
       update.skeins = sql`greatest(1, ${scanItems.skeins} + ${Math.round(body.incrementSkeins)})` as never;
-    if ("locationId" in body) update.locationId = body.locationId || null;
+    if ("locationId" in body) update.locationId = await ownedLocationId(user.id, body.locationId);
     if ("notes" in body) update.notes = body.notes ? String(body.notes) : null;
     if (typeof body.mergeIntoMatch === "boolean") update.mergeIntoMatch = body.mergeIntoMatch;
     if ("matchedYarnId" in body) update.matchedYarnId = body.matchedYarnId || null;

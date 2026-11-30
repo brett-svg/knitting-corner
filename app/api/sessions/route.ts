@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db, schema } from "@/lib/db";
-import { requireUser, serverError } from "@/lib/api";
+import { ownedLocationId, requireUser, serverError } from "@/lib/api";
 import { listSessions } from "@/lib/sessions";
 
 export const runtime = "nodejs";
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   try {
     const [row] = await db()
       .insert(schema.scanSessions)
-      .values({ userId: user.id, name, defaultLocationId: body.defaultLocationId || null })
+      .values({ userId: user.id, name, defaultLocationId: await ownedLocationId(user.id, body.defaultLocationId) })
       .returning({ id: schema.scanSessions.id });
     return NextResponse.json({ ok: true, id: row.id });
   } catch (err) {

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { requireUser, serverError } from "@/lib/api";
+import { imagesProblem, ownedLocationId, requireUser, serverError } from "@/lib/api";
 import { getLocations, getYarns } from "@/lib/data";
 import { deleteObject, fileUrl, hasStorage, objectKey, putObject } from "@/lib/storage";
 import { gradientFromHex, pickSwatch } from "@/lib/swatch";
@@ -22,10 +22,14 @@ function decodeDataUrl(dataUrl: string) {
 }
 
 export async function POST(req: Request) {
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== "object")
+    return NextResponse.json({ error: "Send the yarn as JSON" }, { status: 400 });
   const label = roundLabel(body.label ?? {});
   const skeins = Number(body.skeins ?? 1);
   const images: string[] = Array.isArray(body.images) ? body.images : [];
+  const tooBig = imagesProblem(images);
+  if (tooBig) return NextResponse.json({ error: tooBig }, { status: 400 });
 
   const { user, fail } = await requireUser();
   if (fail) return fail;
@@ -115,7 +119,7 @@ export async function POST(req: Request) {
         skeins,
         swatch,
         imageKey,
-        storageLocationId: body.locationId || null,
+        storageLocationId: await ownedLocationId(user.id, body.locationId),
         notes: typeof body.notes === "string" && body.notes.trim() ? body.notes.trim() : null,
         ravelryYarnId: Number.isInteger(body.ravelryYarnId) ? body.ravelryYarnId : null,
       })

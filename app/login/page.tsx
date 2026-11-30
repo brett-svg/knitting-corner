@@ -35,15 +35,17 @@ export default function LoginPage() {
     }
     const e = params.get("error");
     if (e) {
-      setError(decodeURIComponent(e));
+      setError(e);
       const url = new URL(window.location.href);
       url.searchParams.delete("error");
       window.history.replaceState({}, "", url.toString());
     }
   }, []);
 
+  // Only a path on this site: "/stash" yes; "https://…", "//evil.com" or "/\\evil.com" no.
   function next() {
-    return new URLSearchParams(window.location.search).get("next") ?? "/";
+    const target = new URLSearchParams(window.location.search).get("next") ?? "/";
+    return target.startsWith("/") && !target.startsWith("//") && !target.startsWith("/\\") ? target : "/";
   }
 
   async function submit(e: React.FormEvent) {

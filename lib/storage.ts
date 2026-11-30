@@ -46,9 +46,20 @@ export function objectKey(kind: ObjectKind, userId: string, ext: string) {
   return `${kind}/${userId}/${crypto.randomUUID()}.${ext.replace(/^\./, "")}`;
 }
 
+// The whole key must be one this app made for this user: <kind>/<userId>/<uuid>.<ext>.
+// Checking only the user segment would let "yarn-photos/<me>/../../…" through.
 export function ownsKey(key: string, userId: string): boolean {
-  return key.split("/")[1] === userId;
+  const parts = key.split("/");
+  return (
+    parts.length === 3 &&
+    (OBJECT_KINDS as readonly string[]).includes(parts[0]) &&
+    parts[1] === userId &&
+    /^[0-9a-f-]{36}\.[a-z0-9]{1,5}$/.test(parts[2])
+  );
 }
+
+// Types this app stores and serves. Anything else (HTML, SVG…) could run script on our origin.
+export const SAFE_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic"];
 
 export async function putObject(key: string, body: Buffer, contentType: string) {
   await client().send(

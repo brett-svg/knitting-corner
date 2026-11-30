@@ -5,9 +5,9 @@ import { requireUser } from "@/lib/api";
 export const runtime = "nodejs";
 
 export async function POST(req: Request) {
-  const { user, fail } = await requireUser();
+  const { user, fail } = await requireUser({ allowTemporaryPassword: true });
   if (fail) return fail;
-  const { currentPassword, newPassword } = await req.json();
+  const { currentPassword, newPassword } = await req.json().catch(() => ({}));
   if (!currentPassword || !newPassword)
     return NextResponse.json({ error: "Current and new password required" }, { status: 400 });
   try {

@@ -118,10 +118,27 @@ returns the label unchanged with `matchedBy: "none"`.
 - Patterns include `pdfUrl`, the owner-gated file URL for the PDF (`pdfPath` is the storage key).
 - `PATCH /api/tools` with `{ kind, id, quantity }` changes a needle's, hook's or notion's quantity.
 
+### Security notes
+
+- Sign-in is limited to 30 tries per IP and 10 per email every 10 minutes, sign-up to 10 per IP
+  per hour, and invite checks to 30 per IP every 10 minutes (429 after that). The limiter is
+  in memory (`lib/rate-limit.ts`), which works because the service runs as one replica.
+- Mutating `/api` requests that use the cookie must come from this site (`Origin` check in
+  middleware). The app's Bearer requests aren't affected.
+- Unexpected errors return a generic message; details go to the server log. Messages meant
+  for people use `UserFacingError` (`lib/errors.ts`).
+- Uploads: at most 4 photos of 10 MB each per request, covers must be JPEG/PNG/WebP/HEIC, PDFs
+  up to 25 MB (middleware passes bodies up to 30 MB, see `next.config.mjs`). `/api/files` serves
+  only image and PDF types inline, with `nosniff` and a sandboxing CSP.
+- Bins (`storage_location_id`, `locationId`) and patterns (`patternId`) in requests must be the
+  caller's own.
+- Projects: `PATCH` with `status: "Completed"` accepts `finishedOn` ("YYYY-MM-DD", the phone's own
+  day); leaving Completed clears the finish date.
+
 ### Invite-only sign-up
 
-When `ALLOWED_EMAILS` is set, sign-up needs one of: an email in that list, an email in the
-`allowed_emails` table, or an open invite code. `POST /api/auth/signup` takes an optional
+Sign-up always needs one of: an email in `ALLOWED_EMAILS`, an email in the `allowed_emails`
+table, or an open invite code. (An unset `ALLOWED_EMAILS` no longer means open sign-up.) `POST /api/auth/signup` takes an optional
 `"invite"` (any case, dashes ignored). Joining with a code adds the email to `allowed_emails`. The
 code's use is claimed in the same transaction as the account, so a failed sign-up doesn't use a spot.
 

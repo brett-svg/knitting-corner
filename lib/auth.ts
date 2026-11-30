@@ -8,6 +8,7 @@ import { randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { and, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import { inviteProblem, inviteStatus, isAdminEmail, normalizeCode } from "@/lib/invites";
+import { UserFacingError } from "@/lib/errors";
 import { db, hasDb, schema } from "@/lib/db";
 import {
   bearerToken,
@@ -28,6 +29,13 @@ export async function hashPassword(password: string): Promise<string> {
   return `scrypt$${salt}$${key.toString("hex")}`;
 }
 
+// A real hash of nothing in particular, for timing-equal checks against unknown emails.
+let dummy: Promise<string> | null = null;
+function dummyHash(): Promise<string> {
+  dummy ??= hashPassword(randomBytes(16).toString("hex"));
+  return dummy;
+}
+
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const [algo, salt, hex] = stored.split("$");
   if (algo !== "scrypt" || !salt || !hex) return false;
@@ -36,10 +44,11 @@ export async function verifyPassword(password: string, stored: string): Promise<
   return key.length === expected.length && timingSafeEqual(key, expected);
 }
 
-// Optional comma-separated allowlist. Unset = anyone can create an account.
+// Comma-separated allowlist. Unset or empty means nobody is listed: sign-up then needs an
+// invite code (or an allowed_emails row). Invite-only is the default, never open sign-up.
 export function emailAllowed(email: string): boolean {
   const list = process.env.ALLOWED_EMAILS;
-  if (!list) return true;
+  if (!list) return false;
   const allowed = list.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
   return allowed.includes(email.toLowerCase());
 }
@@ -97,10 +106,10 @@ export async function signUp(
   inviteCode?: unknown
 ): Promise<SessionUser> {
   const normalized = email.trim().toLowerCase();
-  if (!normalized.includes("@")) throw new Error("Enter a valid email address.");
-  if (password.length < 8) throw new Error("Password must be at least 8 characters.");
-  const existing = await db().query.users.findFirst({ where: eq(schema.users.email, normalized) });
-  if (existing) throw new Error("An account with that email already exists.");
+  if (!normalized.includes("@") || normalized.length > 254)
+    throw new UserFacingError("Enter a valid email address.");
+  if (password.length < 8) throw new UserFacingError("Password must be at least 8 characters.");
+  if (password.length > 200) throw new UserFacingError("That password is too long.");
   const code = normalizeCode(inviteCode);
   const { invites, allowedEmails, users } = schema;
 
@@ -113,7 +122,7 @@ export async function signUp(
       );
     if (!listed) {
       if (!code) {
-        throw new Error("Knit Corner is invite-only for now. Enter the invite code you were given.");
+        throw new UserFacingError("Knit Corner is invite-only for now. Enter the invite code you were given.");
       }
       // Claim a spot atomically: two people can't both take the last one.
       const [claimed] = await tx
@@ -130,15 +139,26 @@ export async function signUp(
         .returning({ id: invites.id });
       if (!claimed) {
         const invite = await tx.query.invites.findFirst({ where: eq(invites.code, code) });
-        throw new Error(inviteProblem(invite ? inviteStatus(invite) : "missing") ?? "Sign up failed");
+        throw new UserFacingError(inviteProblem(invite ? inviteStatus(invite) : "missing") ?? "Sign up failed");
       }
       inviteId = claimed.id;
     }
 
-    const [row] = await tx
-      .insert(users)
-      .values({ email: normalized, passwordHash: await hashPassword(password) })
-      .returning({ id: users.id, email: users.email });
+    // Checked only after the allowlist/invite step, so strangers can't use sign-up to learn
+    // which emails have accounts. The unique index still catches a simultaneous double submit.
+    const existing = await tx.query.users.findFirst({ where: eq(users.email, normalized) });
+    if (existing) throw new UserFacingError("An account with that email already exists.");
+    let row: { id: string; email: string };
+    try {
+      [row] = await tx
+        .insert(users)
+        .values({ email: normalized, passwordHash: await hashPassword(password) })
+        .returning({ id: users.id, email: users.email });
+    } catch (err) {
+      const code = (err as { code?: string; cause?: { code?: string } }).cause?.code ?? (err as { code?: string }).code;
+      if (code === "23505") throw new UserFacingError("An account with that email already exists.");
+      throw err;
+    }
     if (inviteId) {
       await tx.insert(allowedEmails).values({ email: normalized, inviteId }).onConflictDoNothing();
     }
@@ -149,9 +169,10 @@ export async function signUp(
 export async function signIn(email: string, password: string): Promise<SessionUser> {
   const normalized = email.trim().toLowerCase();
   const row = await db().query.users.findFirst({ where: eq(schema.users.email, normalized) });
-  // Same error either way so the form doesn't leak which emails exist.
-  if (!row || !(await verifyPassword(password, row.passwordHash)))
-    throw new Error("Email or password is incorrect.");
+  // Same error, and the same scrypt work, either way, so neither the message nor the timing
+  // reveals which emails have accounts.
+  const ok = await verifyPassword(password, row?.passwordHash ?? (await dummyHash()));
+  if (!row || !ok) throw new UserFacingError("Email or password is incorrect.", 401);
   return { id: row.id, email: row.email, mustChangePassword: row.mustChangePassword };
 }
 

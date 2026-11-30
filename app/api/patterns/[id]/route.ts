@@ -31,7 +31,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (fail) return fail;
   const { id } = await params;
 
-  const body = await req.json();
+  const body = await req.json().catch(() => ({}));
   const update: Record<string, unknown> = {};
   for (const [k, col] of Object.entries(ALLOWED)) {
     if (k in body) update[col] = body[k];

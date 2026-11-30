@@ -3,6 +3,7 @@ import { db, schema } from "@/lib/db";
 import { requireUser, serverError } from "@/lib/api";
 import { getPatterns } from "@/lib/data";
 import { hasStorage, objectKey, putObject } from "@/lib/storage";
+import { SAFE_IMAGE_TYPES } from "@/lib/storage";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -73,6 +74,9 @@ export async function POST(req: Request) {
     let coverBytes: Buffer | null = null;
     let coverContentType = "image/jpeg";
     if (incomingCover instanceof File && incomingCover.size > 0) {
+      if (!SAFE_IMAGE_TYPES.includes(incomingCover.type) || incomingCover.size > 10 * 1024 * 1024) {
+        return NextResponse.json({ error: "Cover must be a JPEG, PNG or WebP under 10 MB" }, { status: 400 });
+      }
       coverBytes = Buffer.from(await incomingCover.arrayBuffer());
       coverContentType = incomingCover.type || "image/jpeg";
     } else {

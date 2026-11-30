@@ -1,6 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { bearerToken, COOKIE_NAME, verifySession } from "@/lib/auth-edge";
 
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+function sameOrigin(origin: string, request: NextRequest): boolean {
+  try {
+    // Behind Railway's proxy the public host arrives in x-forwarded-host.
+    const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
 const PUBLIC_PATHS = [/^\/login/, /^\/api\/auth\//];
 const CHANGE_PASSWORD_PATHS = [/^\/change-password$/, /^\/api\/auth\//, /^\/auth\/signout$/];
 
@@ -16,6 +28,18 @@ export async function middleware(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((re) => re.test(path));
+
+  if (path.startsWith("/api/") && !SAFE_METHODS.has(request.method)) {
+    // Cross-site request forgery: a browser sends the cookie along with a form or fetch from
+    // another site (including other *.meadors.io sites, which SameSite=Lax treats as the same
+    // site). Browsers always send Origin on these, so a mismatch means another site. The app
+    // uses a Bearer header instead of the cookie and isn't affected.
+    const origin = request.headers.get("origin");
+    const usesCookie = !bearerToken(request.headers.get("authorization"));
+    if (usesCookie && origin && !sameOrigin(origin, request)) {
+      return NextResponse.json({ error: "Cross-site request blocked" }, { status: 403 });
+    }
+  }
 
   if (!user && !isPublic) {
     if (path.startsWith("/api/")) {

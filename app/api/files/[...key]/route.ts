@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
-import { getObjectStream, hasStorage, ownsKey } from "@/lib/storage";
+import { getObjectStream, hasStorage, ownsKey, SAFE_IMAGE_TYPES } from "@/lib/storage";
 
 export const runtime = "nodejs";
+
+const SAFE_SERVED = new Set([...SAFE_IMAGE_TYPES, "application/pdf"]);
 
 // Streams a private bucket object to its owner.
 export async function GET(
@@ -21,7 +23,11 @@ export async function GET(
     if (!obj.Body) return new NextResponse("Not found", { status: 404 });
     return new NextResponse(obj.Body.transformToWebStream(), {
       headers: {
-        "content-type": obj.ContentType ?? "application/octet-stream",
+        // Only known-safe types render inline; anything else is a plain download.
+        "content-type": SAFE_SERVED.has(obj.ContentType ?? "") ? obj.ContentType! : "application/octet-stream",
+        "x-content-type-options": "nosniff",
+        // Even if a file were HTML, it couldn't run script or reach the app.
+        "content-security-policy": "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'",
         ...(obj.ContentLength ? { "content-length": String(obj.ContentLength) } : {}),
         // Keys are immutable UUIDs, so the browser can cache aggressively.
         "cache-control": "private, max-age=31536000, immutable",

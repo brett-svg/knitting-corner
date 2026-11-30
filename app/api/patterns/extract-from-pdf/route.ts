@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireUser } from "@/lib/api";
 import Anthropic from "@anthropic-ai/sdk";
 
 export const runtime = "nodejs";
@@ -128,6 +129,8 @@ Always call save_pattern_metadata with every field. Use null when something isn'
 - Notes should be a brief description of what the pattern is — not the abbreviation key.`;
 
 export async function POST(req: Request) {
+  const { fail } = await requireUser();
+  if (fail) return fail;
   if (!process.env.ANTHROPIC_API_KEY) {
     return NextResponse.json(
       { error: "ANTHROPIC_API_KEY not set" },

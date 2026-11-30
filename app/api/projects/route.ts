@@ -6,6 +6,13 @@ import { getProjects } from "@/lib/data";
 
 export const runtime = "nodejs";
 
+// The client's own calendar day ("2026-12-05") when it sends one, else today in UTC.
+function localDay(value: unknown): string {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? value
+    : new Date().toISOString().slice(0, 10);
+}
+
 const HEROES = [
   "linear-gradient(135deg,#FFE4E6 0%,#FDBA74 55%,#C084FC 100%)",
   "linear-gradient(135deg,#FDBA74 0%,#FB7185 60%,#9F1239 100%)",
@@ -18,13 +25,24 @@ export async function POST(req: Request) {
   const { user, fail } = await requireUser();
   if (fail) return fail;
 
-  const body = await req.json();
+  const body = await req.json().catch(() => ({}));
   const name = String(body.name ?? "").trim();
   if (!name) return NextResponse.json({ error: "Name is required" }, { status: 400 });
 
-  const patternId: string | null = body.patternId || null;
-  const yarnIds: string[] = Array.isArray(body.yarnIds) ? body.yarnIds : [];
+  const patternId: string | null = typeof body.patternId === "string" && body.patternId ? body.patternId : null;
+  const yarnIds: string[] = Array.isArray(body.yarnIds)
+    ? body.yarnIds.filter((v: unknown): v is string => typeof v === "string").slice(0, 200)
+    : [];
   const status: string = body.status ?? "Planned";
+  if (!["Planned", "Active", "Paused", "Completed"].includes(status))
+    return NextResponse.json({ error: "Unknown status" }, { status: 400 });
+  if (patternId) {
+    const owned = await db().query.patterns.findFirst({
+      columns: { id: true },
+      where: and(eq(schema.patterns.id, patternId), eq(schema.patterns.userId, user.id)),
+    });
+    if (!owned) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
 
   try {
     const id = await db().transaction(async (tx) => {
@@ -40,6 +58,7 @@ export async function POST(req: Request) {
           hero: HEROES[Math.floor(Math.random() * HEROES.length)],
           recipient: body.recipient?.trim() || null,
           giftDate: body.giftDate || null,
+          finishedAt: status === "Completed" ? localDay(body.finishedOn) : null,
         })
         .returning({ id: schema.projects.id });
 

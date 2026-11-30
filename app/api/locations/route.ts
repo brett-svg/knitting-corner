@@ -9,7 +9,7 @@ export async function POST(req: Request) {
   const { user, fail } = await requireUser();
   if (fail) return fail;
 
-  const { name } = await req.json();
+  const { name } = await req.json().catch(() => ({}));
   const trimmed = String(name ?? "").trim();
   if (!trimmed) return NextResponse.json({ error: "Name required" }, { status: 400 });
 

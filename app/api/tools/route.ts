@@ -13,7 +13,7 @@ export async function POST(req: Request) {
   const { user, fail } = await requireUser();
   if (fail) return fail;
 
-  const body = await req.json();
+  const body = await req.json().catch(() => ({}));
   const kind = body.kind as Kind;
   if (!KINDS.has(kind)) return NextResponse.json({ error: "Bad kind" }, { status: 400 });
 
@@ -72,11 +72,12 @@ export async function PATCH(req: Request) {
   const table =
     kind === "needle" ? schema.needles : kind === "hook" ? schema.hooks : schema.notions;
   try {
-    await db()
+    const updated = await db()
       .update(table)
       .set({ quantity })
-      .where(and(eq(table.id, body.id), eq(table.userId, user.id)));
-    return NextResponse.json({ ok: true });
+      .where(and(eq(table.id, body.id), eq(table.userId, user.id)))
+      .returning({ id: table.id });
+    return updated.length ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Not found" }, { status: 404 });
   } catch (err) {
     return serverError(err);
   }

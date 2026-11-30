@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { notFound, requireUser, serverError } from "@/lib/api";
+import { notFound, ownedLocationId, requireUser, serverError } from "@/lib/api";
 import { getProjectsUsingYarn, getYarn } from "@/lib/data";
 import { deleteObject } from "@/lib/storage";
 import { roundLabel } from "@/lib/yarn-label";
@@ -42,6 +42,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
 
   try {
+    // A bin must be one of this user's own.
+    if ("storageLocationId" in update)
+      update.storageLocationId = await ownedLocationId(user.id, update.storageLocationId);
     await db()
       .update(yarns)
       .set(update)

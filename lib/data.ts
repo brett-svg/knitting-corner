@@ -154,7 +154,7 @@ async function loadProjects(userId: string, ids?: string[]): Promise<Project[]> 
       ? db()
           .select({ id: patterns.id, name: patterns.name, designer: patterns.designer })
           .from(patterns)
-          .where(inArray(patterns.id, patternIds))
+          .where(and(eq(patterns.userId, userId), inArray(patterns.id, patternIds)))
       : Promise.resolve([]),
     db()
       .select()

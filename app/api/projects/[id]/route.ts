@@ -26,7 +26,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (!STATUSES.has(body.status))
       return NextResponse.json({ error: "Unknown status" }, { status: 400 });
     update.status = body.status;
-    if (body.status === "Completed") update.finishedAt = new Date().toISOString().slice(0, 10);
+    // The phone sends its own calendar day, so finishing at 6 pm Pacific isn't recorded as tomorrow.
+    const day =
+      typeof body.finishedOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.finishedOn)
+        ? body.finishedOn
+        : new Date().toISOString().slice(0, 10);
+    update.finishedAt = body.status === "Completed" ? day : null;
   }
   if (typeof body.progress === "number")
     update.progress = String(Math.max(0, Math.min(1, body.progress)));
@@ -47,6 +52,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       update.patternId = body.patternId || null;
     }
     const found = await db().transaction(async (tx) => {
+      // UPDATE takes the row lock that yarn add/remove also take, so they run one at a time.
       const [row] = await tx
         .update(projects)
         .set(update)

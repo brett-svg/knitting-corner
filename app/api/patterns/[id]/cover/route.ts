@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { notFound, requireUser, serverError } from "@/lib/api";
 import { deleteObject, fileUrl, hasStorage, objectKey, putObject } from "@/lib/storage";
+import { SAFE_IMAGE_TYPES } from "@/lib/storage";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -27,7 +28,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   } catch {
     return NextResponse.json({ error: "Bad request" }, { status: 400 });
   }
-  if (!coverFile || !coverFile.type.startsWith("image/")) {
+  if (!coverFile || !SAFE_IMAGE_TYPES.includes(coverFile.type) || coverFile.size > 10 * 1024 * 1024) {
     return NextResponse.json({ error: "Need an image file" }, { status: 400 });
   }
 
