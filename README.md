@@ -109,6 +109,15 @@ Ravelry-matching step of a scan and returns `{ label, ravelry }` in the same sha
 sent. It needs a brand or product line (400 otherwise); without Ravelry credentials it
 returns the label unchanged with `matchedBy: "none"`.
 
+### Additions for the app's Projects, Patterns and Tools tabs
+
+- Projects include `patternId`, `patternName`, `notes` and `imageUrl`. `PATCH /api/projects/:id` also
+  takes `patternId` (or `null`). Changing `status` re-syncs `reserved` on the project's yarn (reserved
+  while any Active project uses it). `DELETE /api/projects/:id` removes the project; its yarn stays and
+  is freed unless another Active project uses it.
+- Patterns include `pdfUrl`, the owner-gated file URL for the PDF (`pdfPath` is the storage key).
+- `PATCH /api/tools` with `{ kind, id, quantity }` changes a needle's, hook's or notion's quantity.
+
 ### Invite-only sign-up
 
 When `ALLOWED_EMAILS` is set, sign-up needs one of: an email in that list, an email in the

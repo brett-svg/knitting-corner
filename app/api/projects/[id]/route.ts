@@ -3,37 +3,85 @@ import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { notFound, requireUser, serverError } from "@/lib/api";
 import { getProject, getYarns } from "@/lib/data";
+import { syncReserved, yarnIdsFor } from "@/lib/reservations";
 
 export const runtime = "nodejs";
 
 const { projects } = schema;
+const STATUSES = new Set(["Planned", "Active", "Paused", "Completed"]);
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { user, fail } = await requireUser();
   if (fail) return fail;
   const { id } = await params;
-
-  const body = await req.json();
+  const body = await req.json().catch(() => ({}));
   const update: Partial<typeof projects.$inferInsert> = { updatedAt: new Date() };
-  if (typeof body.name === "string") update.name = body.name;
-  if (typeof body.notes === "string" || body.notes === null) update.notes = body.notes;
+  if (typeof body.name === "string") {
+    const name = body.name.trim();
+    if (!name) return NextResponse.json({ error: "Name is required" }, { status: 400 });
+    update.name = name;
+  }
+  if (typeof body.notes === "string" || body.notes === null) update.notes = body.notes || null;
   if (typeof body.status === "string") {
+    if (!STATUSES.has(body.status))
+      return NextResponse.json({ error: "Unknown status" }, { status: 400 });
     update.status = body.status;
     if (body.status === "Completed") update.finishedAt = new Date().toISOString().slice(0, 10);
   }
   if (typeof body.progress === "number")
     update.progress = String(Math.max(0, Math.min(1, body.progress)));
   if (typeof body.recipient === "string" || body.recipient === null)
-    update.recipient = body.recipient;
+    update.recipient = body.recipient?.trim() || null;
   if (typeof body.giftDate === "string" || body.giftDate === null)
-    update.giftDate = body.giftDate;
+    update.giftDate = body.giftDate || null;
 
   try {
-    await db()
-      .update(projects)
-      .set(update)
-      .where(and(eq(projects.id, id), eq(projects.userId, user.id)));
-    return NextResponse.json({ ok: true });
+    if (typeof body.patternId === "string" || body.patternId === null) {
+      if (body.patternId) {
+        const owned = await db().query.patterns.findFirst({
+          columns: { id: true },
+          where: and(eq(schema.patterns.id, body.patternId), eq(schema.patterns.userId, user.id)),
+        });
+        if (!owned) return notFound();
+      }
+      update.patternId = body.patternId || null;
+    }
+    const found = await db().transaction(async (tx) => {
+      const [row] = await tx
+        .update(projects)
+        .set(update)
+        .where(and(eq(projects.id, id), eq(projects.userId, user.id)))
+        .returning({ id: projects.id });
+      if (!row) return false;
+      // Starting or stopping a project reserves or frees its yarn.
+      if (update.status) await syncReserved(tx, await yarnIdsFor(tx, id));
+      return true;
+    });
+    return found ? NextResponse.json({ ok: true }) : notFound();
+  } catch (err) {
+    return serverError(err);
+  }
+}
+
+// Deletes the project. Its yarn stays in the stash and is freed unless another
+// Active project uses it.
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { user, fail } = await requireUser();
+  if (fail) return fail;
+  const { id } = await params;
+  try {
+    const found = await db().transaction(async (tx) => {
+      const owned = await tx.query.projects.findFirst({
+        columns: { id: true },
+        where: and(eq(projects.id, id), eq(projects.userId, user.id)),
+      });
+      if (!owned) return false;
+      const yarnIds = await yarnIdsFor(tx, id);
+      await syncReserved(tx, yarnIds, id);
+      await tx.delete(projects).where(eq(projects.id, id));
+      return true;
+    });
+    return found ? NextResponse.json({ ok: true }) : notFound();
   } catch (err) {
     return serverError(err);
   }

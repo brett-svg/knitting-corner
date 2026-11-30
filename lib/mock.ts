@@ -215,6 +215,11 @@ export type Project = {
   recipient?: string | null;
   giftDate?: string | null;
   finishedAt?: string | null;
+  // Added for the iOS app.
+  patternId?: string | null;
+  patternName?: string | null;
+  notes?: string | null;
+  imageUrl?: string | null;
 };
 
 export const projects: Project[] = [
@@ -256,6 +261,7 @@ export type Pattern = {
   designer: string | null;
   externalUrl: string | null;
   pdfPath: string | null;
+  pdfUrl?: string | null; // owner-gated file URL for pdfPath
   yarnWeight: WeightCategory | null;
   requiredYardage: number | null;
   needleSize: string | null;

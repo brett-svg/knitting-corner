@@ -132,6 +132,10 @@ function rowToProject(p: ProjectWithRels): Project {
     recipient: p.recipient,
     giftDate: p.giftDate,
     finishedAt: p.finishedAt,
+    patternId: p.patternId,
+    patternName: p.pattern?.name ?? null,
+    notes: p.notes,
+    imageUrl: fileUrl(p.imageKey),
   };
 }
 
@@ -225,6 +229,7 @@ function rowToPattern(r: PatternRow): Pattern {
     designer: r.designer,
     externalUrl: r.externalUrl,
     pdfPath: r.pdfKey,
+    pdfUrl: fileUrl(r.pdfKey),
     coverUrl: fileUrl(r.coverKey),
     yarnWeight: (r.yarnWeight ?? null) as WeightCategory | null,
     requiredYardage: r.requiredYardage,

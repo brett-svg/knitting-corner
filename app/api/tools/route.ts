@@ -58,6 +58,30 @@ export async function POST(req: Request) {
   }
 }
 
+// Body: { kind, id, quantity }. Quantity is the only thing that changes in place.
+export async function PATCH(req: Request) {
+  const { user, fail } = await requireUser();
+  if (fail) return fail;
+  const body = await req.json().catch(() => ({}));
+  const kind = body.kind as Kind;
+  const quantity = Number(body.quantity);
+  if (!KINDS.has(kind) || typeof body.id !== "string")
+    return NextResponse.json({ error: "Bad params" }, { status: 400 });
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 9999)
+    return NextResponse.json({ error: "Quantity must be at least 1" }, { status: 400 });
+  const table =
+    kind === "needle" ? schema.needles : kind === "hook" ? schema.hooks : schema.notions;
+  try {
+    await db()
+      .update(table)
+      .set({ quantity })
+      .where(and(eq(table.id, body.id), eq(table.userId, user.id)));
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    return serverError(err);
+  }
+}
+
 export async function DELETE(req: Request) {
   const { user, fail } = await requireUser();
   if (fail) return fail;
