@@ -34,6 +34,20 @@ struct PatternFields: Equatable {
         notes = pattern.notes ?? ""
     }
 
+    private static let textFields: [WritableKeyPath<PatternFields, String>] = [
+        \.name, \.designer, \.externalURL, \.requiredYardage, \.needleSize, \.gauge, \.sizes,
+        \.construction, \.techniques, \.garmentType, \.recommendedYarn, \.notes,
+    ]
+
+    /// Takes back what one PDF filled in (`before` → `after`), leaving anything edited since.
+    /// Used when a different PDF is chosen, so its details replace the first one's.
+    mutating func undoFill(before: PatternFields, after: PatternFields) {
+        for field in Self.textFields where self[keyPath: field] == after[keyPath: field] {
+            self[keyPath: field] = before[keyPath: field]
+        }
+        if weight == after.weight { weight = before.weight }
+    }
+
     /// Fills in what the PDF reader found, keeping anything already typed.
     mutating func fillBlanks(from e: ExtractedPattern) {
         func fill(_ field: inout String, _ value: String?) {
@@ -54,10 +68,12 @@ struct PatternFields: Equatable {
 
     private var yardage: Int? { Int(requiredYardage.filter(\.isNumber)) }
 
-    /// What's missing or wrong before it can be saved, or nil.
-    var problem: String? {
+    /// What's missing or wrong before it can be saved, or nil. The link is only checked when it
+    /// changed, so an older pattern saved on the website with a bare link can still be edited.
+    func problem(since original: PatternFields? = nil) -> String? {
         if Self.text(name) == nil { return String(localized: "Give the pattern a name.") }
-        if let link = Self.text(externalURL), URL(string: link)?.scheme?.hasPrefix("http") != true {
+        if externalURL != original?.externalURL, let link = Self.text(externalURL),
+           URL(string: link)?.scheme?.hasPrefix("http") != true {
             return String(localized: "The link should start with https://")
         }
         return nil

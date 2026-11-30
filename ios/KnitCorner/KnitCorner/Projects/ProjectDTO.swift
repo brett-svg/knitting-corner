@@ -79,6 +79,8 @@ nonisolated struct NewProject: Encodable, Equatable, Sendable {
     var giftDate: String?
     var notes: String?
     var yarnIds: [String] = []
+    /// The phone's calendar day when created as Completed.
+    var finishedOn: String?
 }
 
 /// Calendar days ("2026-12-05") as the server stores them. Read and written in UTC so a day
@@ -92,9 +94,17 @@ nonisolated enum DayFormat {
         try? Date(String(string.prefix(10)), strategy: style)
     }
 
+    /// Server days are Gregorian. Calendar.current may be Buddhist or Japanese (year 2569 or 8),
+    /// so use a Gregorian calendar in the phone's time zone.
+    private static var localGregorian: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        return calendar
+    }
+
     static func string(from date: Date) -> String {
         // The picker's date is local; keep its calendar day.
-        let parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        let parts = localGregorian.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
@@ -104,8 +114,7 @@ nonisolated enum DayFormat {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
         let parts = calendar.dateComponents([.year, .month, .day], from: utc)
-        var local = DateComponents(year: parts.year, month: parts.month, day: parts.day, hour: 12)
-        local.calendar = .current
-        return local.date
+        let local = DateComponents(year: parts.year, month: parts.month, day: parts.day, hour: 12)
+        return localGregorian.date(from: local)
     }
 }

@@ -27,6 +27,11 @@ struct AccountView: View {
                     }
                 }
                 Section {
+                    NavigationLink("Delete Account") { DeleteAccountView() }
+                } footer: {
+                    Text("Removes your account and everything in it.")
+                }
+                Section {
                     Button("Sign Out", role: .destructive) {
                         dismiss()
                         auth.signOut()

@@ -44,7 +44,8 @@ struct ProjectDraft: Equatable {
 
     var newProject: NewProject {
         NewProject(name: Self.trimmed(name) ?? "", status: status, patternId: patternID,
-                   recipient: Self.trimmed(recipient), giftDate: giftDay, notes: Self.trimmed(notes))
+                   recipient: Self.trimmed(recipient), giftDate: giftDay, notes: Self.trimmed(notes),
+                   finishedOn: status == .completed ? DayFormat.string(from: .now) : nil)
     }
 
     /// Only what changed since `original`.
@@ -58,7 +59,13 @@ struct ProjectDraft: Equatable {
         text("notes", Self.trimmed(original.notes), Self.trimmed(notes))
         text("giftDate", original.giftDay, giftDay)
         text("patternId", original.patternID, patternID)
-        if status != original.status { patch.set("status", .text(status.rawValue)) }
+        if status != original.status {
+            patch.set("status", .text(status.rawValue))
+            if status == .completed {
+                patch.set("progress", .decimal(1))
+                patch.set("finishedOn", .text(DayFormat.string(from: .now)))
+            }
+        }
         return patch
     }
 }

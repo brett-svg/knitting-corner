@@ -9,7 +9,15 @@ enum PatternPDFCache {
     }
 
     static func url(patternID: String) -> URL {
-        folder.appending(path: "\(patternID).pdf")
+        folder.appending(path: "\(safeName(patternID)).pdf")
+    }
+
+    /// Server IDs are UUIDs; keep only letters, digits and dashes so an odd ID can't
+    /// point outside the folder (e.g. "../").
+    static func safeName(_ id: String) -> String {
+        let kept = id.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || $0 == "-" }
+        let name = String(String.UnicodeScalarView(kept))
+        return name.isEmpty ? "pattern" : name
     }
 
     static func cached(patternID: String) -> URL? {

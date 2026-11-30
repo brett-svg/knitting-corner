@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// One project: status and progress you can change in place, its pattern and gift details,
@@ -8,6 +9,7 @@ struct ProjectDetailView: View {
 
     @Environment(AuthModel.self) private var auth
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
     @State private var detail: ProjectDetailResponse?
     @State private var loadError: String?
     @State private var actionError: String?
@@ -193,6 +195,8 @@ struct ProjectDetailView: View {
         await load()
         if let project = detail?.project { store.replace(project) }
         await store.refresh(auth: auth)
+        // Status and yarn changes flip yarns' "reserved" flags on the server.
+        await StashStore().refresh(api: auth.api, context: context, auth: auth)
     }
 
     private func perform(_ work: () async throws -> Void) async {
@@ -217,7 +221,10 @@ struct ProjectDetailView: View {
                     var patch = FieldPatch()
                     patch.set("status", .text(status.rawValue))
                     // Finishing means done: fill the progress bar.
-                    if status == .completed { patch.set("progress", .decimal(1)) }
+                    if status == .completed {
+                        patch.set("progress", .decimal(1))
+                        patch.set("finishedOn", .text(DayFormat.string(from: .now)))
+                    }
                     try await auth.api.updateProject(id: project.id, patch)
                 }
             }
@@ -248,6 +255,7 @@ struct ProjectDetailView: View {
         do {
             try await auth.api.deleteProject(id: project.id)
             store.remove(id: project.id)
+            await StashStore().refresh(api: auth.api, context: context, auth: auth)
             dismiss()
         } catch {
             isWorking = false

@@ -140,7 +140,10 @@ struct HomeView: View {
     }
 
     private func giftLine(_ project: ProjectDTO, date: Date) -> String {
-        let when = date.formatted(.relative(presentation: .named, unitsStyle: .wide))
+        // Gift days are stored as local noon, so a relative time would read "3 hours ago" by evening.
+        let when = Calendar.current.isDateInToday(date)
+            ? String(localized: "today")
+            : date.formatted(.relative(presentation: .named, unitsStyle: .wide))
         if let recipient = project.recipient, !recipient.isEmpty {
             return String(localized: "For \(recipient), \(when)")
         }

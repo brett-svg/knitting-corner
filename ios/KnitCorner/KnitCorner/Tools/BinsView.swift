@@ -67,14 +67,22 @@ struct BinsView: View {
         }
         .alert("New Bin", isPresented: $isAdding) {
             TextField("Name", text: $nameDraft)
-            Button("Add") { Task { await add() } }
+            Button("Add") {
+                let name = nameDraft
+                Task { await add(name) }
+            }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("A box, drawer or shelf where yarn lives.")
         }
         .alert("Rename Bin", isPresented: isRenaming) {
             TextField("Name", text: $nameDraft)
-            Button("Save") { Task { await rename() } }
+            Button("Save") {
+                // Read these now: closing the alert sets `renaming` to nil before a Task would run.
+                let bin = renaming
+                let name = nameDraft
+                Task { await rename(bin, to: name) }
+            }
             Button("Cancel", role: .cancel) {}
         }
         .confirmationDialog("Delete this bin?", item: $deleting, titleVisibility: .visible) { bin in
@@ -95,8 +103,8 @@ struct BinsView: View {
         isAdding = true
     }
 
-    private func add() async {
-        let name = nameDraft.trimmingCharacters(in: .whitespaces)
+    private func add(_ draft: String) async {
+        let name = draft.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else {
             errorMessage = String(localized: "A bin needs a name.")
             return
@@ -104,11 +112,14 @@ struct BinsView: View {
         await change { try await auth.api.addBin(named: name) }
     }
 
-    private func rename() async {
-        guard let bin = renaming else { return }
-        let name = nameDraft.trimmingCharacters(in: .whitespaces)
-        renaming = nil
-        guard !name.isEmpty, name != bin.name else { return }
+    private func rename(_ bin: BinDTO?, to draft: String) async {
+        guard let bin else { return }
+        let name = draft.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else {
+            errorMessage = String(localized: "A bin needs a name.")
+            return
+        }
+        guard name != bin.name else { return }
         await change { try await auth.api.renameBin(id: bin.id, to: name) }
     }
 
@@ -231,8 +242,8 @@ struct BinLabelsView: View {
         defer { isMaking = false }
         do {
             let data = try await auth.api.binLabelsPDF(binIDs: ids)
-            let url = URL.temporaryDirectory.appending(path: "Knit Corner bin labels.pdf")
-            try data.write(to: url, options: .atomic)
+            let url = BinLabelsFile.url
+            try data.write(to: url, options: [.atomic, .completeFileProtection])
             errorMessage = nil
             pdfURL = url
         } catch {
@@ -240,4 +251,10 @@ struct BinLabelsView: View {
             auth.handle(error)
         }
     }
+}
+
+/// Where the latest bin-label PDF is kept for viewing and sharing. Removed on sign-out.
+enum BinLabelsFile {
+    static var url: URL { URL.temporaryDirectory.appending(path: "Knit Corner bin labels.pdf") }
+    static func remove() { try? FileManager.default.removeItem(at: url) }
 }

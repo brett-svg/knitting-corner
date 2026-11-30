@@ -88,9 +88,9 @@ struct PatternTests {
         var fields = PatternFields()
         fields.name = "Cap"
         fields.externalURL = "javascript:alert(1)"
-        #expect(fields.problem != nil)
+        #expect(fields.problem() != nil)
         fields.externalURL = "https://example.com/cap"
-        #expect(fields.problem == nil)
+        #expect(fields.problem() == nil)
     }
 
     @Test func stashMatchNeedsWeightAndEnoughYardage() {
@@ -142,5 +142,90 @@ struct ToolAndNetworkTests {
     @Test func greetsByTimeOfDay() throws {
         let morning = try #require(Calendar.current.date(bySettingHour: 8, minute: 0, second: 0, of: .now))
         #expect(HomeView.greeting(for: morning) == "Good Morning")
+    }
+}
+
+@MainActor
+struct HardeningTests {
+    @Test func patternFileNamesStayInTheirFolder() {
+        #expect(PatternPDFCache.safeName("3f2b-11aa") == "3f2b-11aa")
+        #expect(PatternPDFCache.safeName("../../Library/x") == "Libraryx")
+        #expect(PatternPDFCache.safeName("/") == "pattern")
+        #expect(PatternPDFCache.url(patternID: "../evil").deletingLastPathComponent().lastPathComponent == "PatternPDFs")
+    }
+
+    @Test func uploadFilenamesCantBreakTheirHeader() throws {
+        var form = MultipartForm()
+        form.addFile("pdf", filename: "a\"\r\nX-Evil: 1.pdf", contentType: "application/pdf", data: Data())
+        let text = try #require(String(data: form.encoded(), encoding: .utf8))
+        #expect(!text.contains("\r\nX-Evil"))
+        #expect(text.contains("filename=\"a___X-Evil: 1.pdf\""))
+    }
+}
+
+@MainActor
+struct ReviewFixTests {
+    @Test func dayFormatIgnoresTheUsersCalendarSystem() throws {
+        let noon = try #require(DayFormat.localDate(from: "2026-12-05"))
+        #expect(DayFormat.string(from: noon) == "2026-12-05")
+    }
+
+    @Test func choosingAnotherPDFReplacesTheFirstOnesDetails() throws {
+        var fields = PatternFields()
+        let before = fields
+        var a = ExtractedPattern(); a.name = "A"; a.gauge = "20 sts"
+        fields.fillBlanks(from: a)
+        let after = fields
+        fields.notes = "my note"  // typed by hand: kept
+        fields.undoFill(before: before, after: after)
+        var b = ExtractedPattern(); b.name = "B"
+        fields.fillBlanks(from: b)
+        #expect(fields.name == "B")
+        #expect(fields.gauge == "")
+        #expect(fields.notes == "my note")
+    }
+
+    @Test func untouchedOldLinkDoesntBlockSaving() {
+        var original = PatternFields()
+        original.name = "Cap"
+        original.externalURL = "ravelry.com/patterns/cap"
+        var edited = original
+        edited.gauge = "20 sts"
+        #expect(edited.problem(since: original) == nil)
+        edited.externalURL = "ftp://x"
+        #expect(edited.problem(since: original) != nil)
+    }
+
+    @Test func finishingFromTheEditSheetFillsProgress() {
+        var original = ProjectDraft()
+        original.name = "Hat"
+        var edited = original
+        edited.status = .completed
+        let patch = edited.patch(from: original)
+        #expect(patch["progress"] == .decimal(1))
+        #expect(patch["finishedOn"] != nil)
+    }
+
+    @Test func deadlineReturnsResultsAndTimesOut() async throws {
+        let value = try await Deadline.run(seconds: 5) { 42 }
+        #expect(value == 42)
+        await #expect(throws: Deadline.Expired.self) {
+            try await Deadline.run(seconds: 0.05) {
+                try await Task.sleep(for: .seconds(5))
+                return 1
+            }
+        }
+    }
+
+    @Test func deadlineStopsWhenTheCallerIsCancelled() async {
+        let task = Task {
+            try await Deadline.run(seconds: 30) {
+                try await Task.sleep(for: .seconds(30))
+                return 1
+            }
+        }
+        task.cancel()
+        let result = await task.result
+        #expect(throws: CancellationError.self) { try result.get() }
     }
 }

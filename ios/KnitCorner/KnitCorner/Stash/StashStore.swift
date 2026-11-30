@@ -28,9 +28,14 @@ final class StashStore {
         guard !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
+        let changesBefore = StashSync.localChanges
         do {
             let response = try await api.yarns()
-            try StashSync.apply(response.yarns, to: context)
+            // An edit or delete landed while this was loading: this list predates it, so applying
+            // it would undo the change (or bring a deleted yarn back). The next refresh catches up.
+            if StashSync.localChanges == changesBefore {
+                try StashSync.apply(response.yarns, to: context)
+            }
             locations = response.locations
             errorMessage = nil
             hasLoadedOnce = true

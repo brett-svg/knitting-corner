@@ -67,6 +67,10 @@ struct AddYarnSheet: View {
                 PhotoSlot(title: "Back (optional)",
                           hint: "Yardage, fiber and dye lot are often on the back.",
                           photo: $scanner.back)
+                Text("Your iPhone reads the label itself. If it can't, the photos go to Knit Corner's server, which uses Anthropic's Claude AI to read them.")
+                    .font(.footnote)
+                    .foregroundStyle(Color.primary.opacity(0.75))
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding()
         }

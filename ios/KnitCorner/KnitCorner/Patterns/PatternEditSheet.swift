@@ -20,6 +20,8 @@ struct PatternEditSheet: View {
     @State private var isChoosingPDF = false
     @State private var isReading = false
     @State private var readNote: String?
+    /// What the current PDF filled in, so choosing another PDF can take it back.
+    @State private var lastFill: (before: PatternFields, after: PatternFields)?
     @State private var isSaving = false
     @State private var errorMessage: String?
     @State private var isConfirmingDiscard = false
@@ -170,7 +172,7 @@ struct PatternEditSheet: View {
             SectionHeader("PDF")
         } footer: {
             if pdf == nil {
-                Text("Optional. Knit Corner reads the name, yarn and gauge from it, and keeps it with the pattern.")
+                Text("Optional. Knit Corner keeps it with the pattern and reads the name, yarn and gauge from it. To read it, the PDF goes to Knit Corner's server, which uses Anthropic's Claude AI.")
             }
         }
     }
@@ -191,6 +193,9 @@ struct PatternEditSheet: View {
                 errorMessage = String(localized: "That file couldn't be opened as a PDF.")
                 return
             }
+            if let lastFill { fields.undoFill(before: lastFill.before, after: lastFill.after) }
+            lastFill = nil
+            readNote = nil
             pdf = chosen
             await read(chosen)
         } catch {
@@ -200,12 +205,17 @@ struct PatternEditSheet: View {
 
     private func read(_ chosen: ChosenPDF) async {
         isReading = true
-        defer { isReading = false }
+        // A newer PDF may be chosen while this one is being read; only the current one counts.
+        defer { if pdf == chosen { isReading = false } }
         do {
             let extracted = try await auth.api.extractPattern(pdf: chosen.data, filename: chosen.filename)
+            guard pdf == chosen else { return }
+            let before = fields
             fields.fillBlanks(from: extracted)
+            lastFill = (before, fields)
             readNote = String(localized: "Details filled in from the PDF. Check them below.")
         } catch {
+            guard pdf == chosen else { return }
             // Reading is a convenience; the pattern can still be saved by hand.
             readNote = String(localized: "Couldn't read the details. Fill them in below.")
             auth.handle(error)
@@ -215,7 +225,7 @@ struct PatternEditSheet: View {
     // MARK: Save
 
     private func save() async {
-        if let problem = fields.problem {
+        if let problem = fields.problem(since: isNew ? nil : original) {
             errorMessage = problem
             return
         }

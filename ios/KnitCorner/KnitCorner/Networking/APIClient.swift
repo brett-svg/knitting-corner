@@ -167,6 +167,10 @@ final class APIClient {
     }
 
     private func rawData(_ request: URLRequest) async throws -> Data {
+        var request = request
+        // Private files (pattern PDFs, label sheets) stay out of the shared URL cache, which
+        // isn't cleared per account. PatternPDFCache keeps PDFs for offline use instead.
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         let label = "\(request.httpMethod ?? "GET") \(request.url?.path() ?? "")"
         let (data, http) = try await perform(request, label: label)
         guard (200..<300).contains(http.statusCode) else { throw Self.error(status: http.statusCode, data: data) }

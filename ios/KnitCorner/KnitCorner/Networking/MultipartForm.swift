@@ -17,11 +17,21 @@ nonisolated struct MultipartForm: Sendable {
 
     var fieldNames: [String] { parts.map(\.name) }
 
+    /// Quotes and line breaks would end the header early (a file named `a".pdf`, say).
+    private static func headerSafe(_ s: String) -> String {
+        // Scalars, not Characters: Swift treats "\r\n" as a single Character.
+        var out = String.UnicodeScalarView()
+        for scalar in s.unicodeScalars {
+            out.append(scalar == "\"" || scalar == "\r" || scalar == "\n" ? "_" : scalar)
+        }
+        return String(out)
+    }
+
     func encoded() -> Data {
         var body = Data()
         for part in parts {
-            var header = "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(part.name)\""
-            if let filename = part.filename { header += "; filename=\"\(filename)\"" }
+            var header = "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(Self.headerSafe(part.name))\""
+            if let filename = part.filename { header += "; filename=\"\(Self.headerSafe(filename))\"" }
             header += "\r\n"
             if let type = part.contentType { header += "Content-Type: \(type)\r\n" }
             header += "\r\n"

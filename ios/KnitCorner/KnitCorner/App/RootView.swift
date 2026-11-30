@@ -38,6 +38,8 @@ struct RootView: View {
                 try? StashSync.wipe(context)
                 ImageSession.shared.configuration.urlCache?.removeAllCachedResponses()
                 PatternPDFCache.removeAll()
+                URLCache.shared.removeAllCachedResponses()
+                BinLabelsFile.remove()
             }
         }
     }
