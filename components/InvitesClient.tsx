@@ -226,7 +226,7 @@ function InviteCard({ invite }: { invite: Invite }) {
             dangerouslySetInnerHTML={{ __html: invite.qr }}
           />
           <p className="text-center text-lg text-ink">
-            Scan to join Knit Corner, or use code{" "}
+            Scan to join Purlfolio, or use code{" "}
             <span className="font-mono font-semibold tracking-widest">{invite.code}</span> in the app
           </p>
           <button type="button" className="btn-ghost" onClick={() => setShowBig(false)}>

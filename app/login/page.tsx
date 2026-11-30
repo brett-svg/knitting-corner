@@ -79,7 +79,7 @@ export default function LoginPage() {
             className="block h-9 w-9 rounded-full bg-grad-signature shadow-glow"
           />
           <h1 className="font-display text-4xl tracking-tight">
-            Welcome to your <span className="italic text-grad">corner</span>
+            Welcome to <span className="italic text-grad">Purlfolio</span>
           </h1>
           <p className="text-sm text-muted">
             {mode === "signin"

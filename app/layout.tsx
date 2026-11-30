@@ -17,7 +17,7 @@ const sans = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: "Knitting Corner",
+  title: "Purlfolio",
   description: "Your craft command center.",
 };
 

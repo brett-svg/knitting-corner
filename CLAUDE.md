@@ -1,8 +1,8 @@
 # knitting-corner
 
-Monorepo for Knitting Corner:
+Monorepo for Purlfolio (formerly Knitting Corner; internal names like the repo, `KnitCorner` targets and bundle ID are unchanged):
 - Repo root: the Next.js web app and backend API (deployed to Railway). See README.md.
-- `ios/`: the native iPhone app "Knit Corner" (Swift + SwiftUI). This is the main focus of work in this folder.
+- `ios/`: the native iPhone app "Purlfolio" (Swift + SwiftUI). This is the main focus of work in this folder.
 
 The iOS app talks to the same backend. The API contract (Bearer-token auth, endpoints, file URLs)
 is documented in README.md under "API for the iOS app". When the iOS app needs a backend change,
@@ -16,7 +16,7 @@ First app for its developer: explain non-obvious Apple concepts briefly when int
 - Project: `ios/KnitCorner/KnitCorner.xcodeproj` (Xcode 27 text-format `project.xcproj`).
   Folders are synchronized groups: new files under `ios/KnitCorner/KnitCorner/` join the app target automatically.
 - Scheme `KnitCorner`. Targets: `KnitCorner` (app), `KnitCornerTests` (Swift Testing), `KnitCornerUITests` (XCTest UI).
-- Bundle ID `com.brettmeadors.KnitCorner`; display name "Knit Corner".
+- Bundle ID `com.brettmeadors.KnitCorner`; display name "Purlfolio". User-facing text uses `Brand.appName`; change it and `INFOPLIST_KEY_CFBundleDisplayName` together.
 - Deployment target: iOS 27.0, iPhone only (raised from 26 on 2026-11-28 for on-device image AI, AsyncImage auth+caching, SwiftData sectioned queries). All users have Apple Intelligence-capable iPhones. Swift 6, strict concurrency `complete`, default actor isolation MainActor.
 - Simulator for verification: iPhone 18 Pro on iOS 27.2 (newest installed runtime as of 2026-11-28).
 - Backend: production `https://knit.meadors.io` (Railway project "gallant-enthusiasm", service

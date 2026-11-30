@@ -15,7 +15,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
               className="block h-7 w-7 rounded-full bg-grad-signature shadow-glow"
             />
             <span className="font-display text-xl tracking-tight">
-              Knitting <span className="italic text-grad">Corner</span>
+              Purl<span className="italic text-grad">folio</span>
             </span>
           </Link>
 

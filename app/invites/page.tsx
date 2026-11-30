@@ -37,7 +37,7 @@ export default async function InvitesPage() {
         <p className="text-xs uppercase tracking-[0.18em] text-muted">Sign-up</p>
         <h1 className="mt-1 font-display text-4xl tracking-tight md:text-5xl">Invites</h1>
         <p className="mt-2 max-w-prose text-sm text-muted">
-          Knit Corner is invite-only. Make a code, then show its QR code or share the link. Each
+          Purlfolio is invite-only. Make a code, then show its QR code or share the link. Each
           person who signs up with it is added to the allowlist. On the iPhone app, people can type
           the code instead.
         </p>

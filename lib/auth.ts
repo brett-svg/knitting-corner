@@ -122,7 +122,7 @@ export async function signUp(
       );
     if (!listed) {
       if (!code) {
-        throw new UserFacingError("Knit Corner is invite-only for now. Enter the invite code you were given.");
+        throw new UserFacingError("Purlfolio is invite-only for now. Enter the invite code you were given.");
       }
       // Claim a spot atomically: two people can't both take the last one.
       const [claimed] = await tx

@@ -1,4 +1,6 @@
-# Knitting Corner
+# Purlfolio
+
+(Formerly Knitting Corner. The repo, package, Railway service and iOS project keep the old internal names.)
 
 A private craft command center — yarn stash, patterns, projects, and AI label scanning.
 
