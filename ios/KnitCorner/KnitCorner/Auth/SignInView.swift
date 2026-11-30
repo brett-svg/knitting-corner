@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Sign in to an existing account, or create one.
 struct SignInView: View {
@@ -79,7 +80,7 @@ struct SignInView: View {
                             .submitLabel(.go)
                             .onSubmit(submit)
                     } footer: {
-                        Text("Knit Corner is invite-only for now. Enter the code you were given, like ABCD-EFGH.")
+                        Text("\(Brand.appName) is invite-only for now. Enter the code you were given, like ABCD-EFGH.")
                     }
                 }
 
@@ -135,11 +136,9 @@ struct SignInView: View {
 private struct BrandHeader: View {
     var body: some View {
         VStack(spacing: 8) {
-            Image(systemName: "circle.hexagongrid.fill")
-                .font(.system(size: 56))
-                .foregroundStyle(Brand.gradient)
-                .accessibilityHidden(true)
-            Text("Knit Corner")
+            AppIconPreview(choice: AppIconChoice(alternateIconName: UIApplication.shared.alternateIconName),
+                           size: 88)
+            Text(Brand.appName)
                 .font(.largeTitle.bold())
             Text("Your yarn, patterns, and projects in one place.")
                 .font(.subheadline)

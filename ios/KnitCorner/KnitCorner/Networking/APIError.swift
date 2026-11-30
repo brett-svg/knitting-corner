@@ -24,7 +24,7 @@ nonisolated enum APIError: Error, Equatable, LocalizedError {
         case .network(.timedOut):
             String(localized: "The server took too long to respond. Try again in a moment.")
         case .network:
-            String(localized: "Couldn't reach Knit Corner. Try again in a moment.")
+            String(localized: "Couldn't reach \(Brand.appName). Try again in a moment.")
         case .invalidResponse:
             String(localized: "Something went wrong on our end. Try again in a moment.")
         }

@@ -85,7 +85,7 @@ struct LabelReviewForm: View {
     private var sourceText: String {
         switch scanner.source {
         case .onDevice: String(localized: "Read on your iPhone")
-        case .claude: String(localized: "Read by Knit Corner's server")
+        case .claude: String(localized: "Read by \(Brand.appName)'s server")
         case .manual, nil: String(localized: "Enter the details")
         }
     }

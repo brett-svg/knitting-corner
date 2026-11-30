@@ -64,7 +64,7 @@ struct PatternsView: View {
                 ContentUnavailableView {
                     Label("No Patterns Yet", systemImage: "book.pages")
                 } description: {
-                    Text("Add a pattern PDF and Knit Corner fills in the details for you.")
+                    Text("Add a pattern PDF and \(Brand.appName) fills in the details for you.")
                 } actions: {
                     Button("Add Pattern") { isAdding = true }
                         .buttonStyle(.borderedProminent)

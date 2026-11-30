@@ -15,7 +15,7 @@ struct RootView: View {
                 ProgressView("Signing in…")
             case .unreachable(let message):
                 ContentUnavailableView {
-                    Label("Can't Reach Knit Corner", systemImage: "wifi.exclamationmark")
+                    Label("Can't Reach \(Brand.appName)", systemImage: "wifi.exclamationmark")
                 } description: {
                     Text(message)
                 } actions: {

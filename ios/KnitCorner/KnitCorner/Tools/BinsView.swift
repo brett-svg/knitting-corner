@@ -255,6 +255,6 @@ struct BinLabelsView: View {
 
 /// Where the latest bin-label PDF is kept for viewing and sharing. Removed on sign-out.
 enum BinLabelsFile {
-    static var url: URL { URL.temporaryDirectory.appending(path: "Knit Corner bin labels.pdf") }
+    static var url: URL { URL.temporaryDirectory.appending(path: "\(Brand.appName) bin labels.pdf") }
     static func remove() { try? FileManager.default.removeItem(at: url) }
 }

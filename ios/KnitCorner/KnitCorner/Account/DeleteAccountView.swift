@@ -21,7 +21,7 @@ struct DeleteAccountView: View {
     var body: some View {
         Form {
             Section {
-                Text("This permanently deletes your Knit Corner account and everything in it: your stash, projects, patterns, photos and PDFs, on this iPhone and on the website. It can't be undone.")
+                Text("This permanently deletes your \(Brand.appName) account and everything in it: your stash, projects, patterns, photos and PDFs, on this iPhone and on the website. It can't be undone.")
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let errorMessage {

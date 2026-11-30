@@ -2,6 +2,10 @@ import SwiftUI
 
 /// Brand colors from UI.md. Use them for accents (icons, progress, highlights), never behind text.
 enum Brand {
+    /// The app's name as people see it. Change it here and in the build setting
+    /// INFOPLIST_KEY_CFBundleDisplayName (the Home Screen label) together.
+    nonisolated static let appName = "Purlfolio"
+
     /// The app's violet accent (Assets › AccentColor; lighter lavender in dark mode). Applied explicitly
     /// with `.tint` on presented sheets, which don't reliably inherit the global accent.
     static let accent = Color("AccentColor")

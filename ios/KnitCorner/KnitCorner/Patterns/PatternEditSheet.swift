@@ -172,7 +172,7 @@ struct PatternEditSheet: View {
             SectionHeader("PDF")
         } footer: {
             if pdf == nil {
-                Text("Optional. Knit Corner keeps it with the pattern and reads the name, yarn and gauge from it. To read it, the PDF goes to Knit Corner's server, which uses Anthropic's Claude AI.")
+                Text("Optional. \(Brand.appName) keeps it with the pattern and reads the name, yarn and gauge from it. To read it, the PDF goes to \(Brand.appName)'s server, which uses Anthropic's Claude AI.")
             }
         }
     }
@@ -186,7 +186,7 @@ struct PatternEditSheet: View {
             defer { if accessing { url.stopAccessingSecurityScopedResource() } }
             let data = try Data(contentsOf: url)
             guard data.count <= 25 * 1024 * 1024 else {
-                errorMessage = String(localized: "That PDF is over 25 MB, the most Knit Corner can store.")
+                errorMessage = String(localized: "That PDF is over 25 MB, the most \(Brand.appName) can store.")
                 return
             }
             guard let chosen = ChosenPDF(data: data, filename: url.lastPathComponent) else {
