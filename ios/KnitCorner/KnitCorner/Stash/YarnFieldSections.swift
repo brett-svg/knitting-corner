@@ -32,7 +32,7 @@ struct YarnFieldSections: View {
             field(.yardage, "Yards", text: $draft.yardage, numeric: true)
             field(.meters, "Meters", text: $draft.meters, numeric: true)
             field(.grams, "Grams", text: $draft.grams, numeric: true)
-            field(.needleSize, "Needles", text: $draft.needleSize)
+            field(.needleSize, "Needle size", text: $draft.needleSize)
         } header: {
             SectionHeader("Per Skein")
         }

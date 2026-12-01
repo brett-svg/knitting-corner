@@ -33,7 +33,7 @@ struct AccountView: View {
                 Section {
                     NavigationLink("Delete Account") { DeleteAccountView() }
                 } footer: {
-                    Text("Removes your account and everything in it.")
+                    Text("Removes your account and everything in it.").footerStyle()
                 }
                 Section {
                     Button("Sign Out", role: .destructive) {

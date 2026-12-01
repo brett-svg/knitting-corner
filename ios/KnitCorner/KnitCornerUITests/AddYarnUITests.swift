@@ -40,7 +40,7 @@ final class AddYarnUITests: XCTestCase {
         snapshot(app, "review")
         // These sit low on the screen; when the audit enlarges text they're pushed off screen and it
         // reports them as not scaling. testReviewFormAtLargestTextSize shows they do scale.
-        try app.auditAccessibility(dynamicTypeFalsePositives: ["Per Skein", "Grams"])
+        try app.auditAccessibility(dynamicTypeFalsePositives: ["Per Skein", "Grams", "Needle size"])
 
         let save = app.buttons["saveYarn"]
         for _ in 0..<4 where !save.isHittable { app.swipeUp() }
@@ -82,5 +82,9 @@ final class AddYarnUITests: XCTestCase {
         XCTAssertTrue(grams.isHittable, "Grams unreachable at the largest text size")
         XCTAssertGreaterThan(grams.frame.height, 40, "Grams didn't scale up")
         snapshot(app, "review-xxxl-grams")
+        let needles = app.staticTexts["Needle size"]
+        for _ in 0..<4 where !needles.isHittable { app.swipeUp() }
+        XCTAssertTrue(needles.isHittable, "Needle size unreachable at the largest text size")
+        XCTAssertGreaterThan(needles.frame.height, 40, "Needle size didn't scale up")
     }
 }

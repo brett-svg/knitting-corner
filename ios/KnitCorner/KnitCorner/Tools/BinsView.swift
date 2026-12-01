@@ -45,7 +45,7 @@ struct BinsView: View {
                     }
                 }
             } footer: {
-                if !store.bins.isEmpty { Text("Swipe left on a bin to rename or delete it.") }
+                if !store.bins.isEmpty { Text("Swipe left on a bin to rename or delete it.").footerStyle() }
             }
         }
         .overlay {
@@ -148,7 +148,7 @@ private struct BinDetailView: View {
                     .accessibilityElement(children: .combine)
                 }
             } footer: {
-                Text("To move yarn between bins, edit it in the Stash tab.")
+                Text("To move yarn between bins, edit it in the Stash tab.").footerStyle()
             }
         }
         .overlay {
@@ -201,7 +201,7 @@ struct BinLabelsView: View {
             } header: {
                 SectionHeader("Bins")
             } footer: {
-                Text("Each label lists the yarn in that bin. Print on plain paper or label sheets.")
+                Text("Each label lists the yarn in that bin. Print on plain paper or label sheets.").footerStyle()
             }
             Section {
                 Button {

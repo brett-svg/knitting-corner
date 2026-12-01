@@ -72,7 +72,10 @@ struct PatternDetailView: View {
         .disabled(isDeleting)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                // Label color, like the More button: the accent purple on the glass bar falls
+                // under 4.5:1 contrast, filled or not.
                 Button("Edit") { isEditing = true }
+                    .tint(.primary)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("More", systemImage: "ellipsis") {
@@ -236,7 +239,7 @@ private struct StashMatchesSection: View {
         } footer: {
             if !matches.isEmpty {
                 Text(weight.map { String(localized: "\(Yardage.text(available)) of \($0.rawValue) yarn in your stash.") }
-                     ?? String(localized: "\(Yardage.text(available)) of yarn in your stash."))
+                     ?? String(localized: "\(Yardage.text(available)) of yarn in your stash.")).footerStyle()
             }
         }
     }

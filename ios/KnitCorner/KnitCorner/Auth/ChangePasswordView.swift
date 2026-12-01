@@ -59,7 +59,7 @@ struct ChangePasswordView: View {
                     if mismatch {
                         ErrorRow(message: String(localized: "The passwords don't match."))
                     } else {
-                        Text("Use at least 8 characters.")
+                        Text("Use at least 8 characters.").footerStyle()
                     }
                 }
 

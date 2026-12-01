@@ -45,7 +45,8 @@ struct StashResults: View {
         LazyVStack(alignment: .leading, spacing: 24, pinnedViews: .sectionHeaders) {
             ForEach(sections) { section in
                 Section {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 16)], spacing: 20) {
+                    // Top-aligned: cards whose text wraps are taller, and centering would stagger the photos.
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 16, alignment: .top)], spacing: 20) {
                         ForEach(section) { yarn in
                             NavigationLink(value: yarn.id) {
                                 YarnCard(yarn: yarn)

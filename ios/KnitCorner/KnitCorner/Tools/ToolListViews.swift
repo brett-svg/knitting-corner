@@ -110,7 +110,7 @@ private struct ToolList<Rows: View>: View {
             Section {
                 rows
             } footer: {
-                if !isEmpty { Text("Swipe left on one to delete it.") }
+                if !isEmpty { Text("Swipe left on one to delete it.").footerStyle() }
             }
         }
         .overlay {

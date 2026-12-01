@@ -21,7 +21,8 @@ struct PatternsView: View {
                     if let message = store.errorMessage {
                         ErrorRow(message: message).padding(.horizontal)
                     }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 16)], spacing: 20) {
+                    // Top-aligned: cards whose text wraps are taller, and centering would stagger the covers.
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 16, alignment: .top)], spacing: 20) {
                         ForEach(visible) { pattern in
                             NavigationLink(value: pattern.id) {
                                 PatternCard(pattern: pattern)
@@ -35,7 +36,9 @@ struct PatternsView: View {
             }
             .overlay { emptyState }
             .navigationTitle("Patterns")
-            .searchable(text: $search, prompt: "Search patterns")
+            // Always shown, as on Stash; letting it hide on scroll left it stuck half-collapsed.
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
+                        prompt: "Search patterns")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Add Pattern", systemImage: "plus") { isAdding = true }

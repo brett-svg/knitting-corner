@@ -143,7 +143,10 @@ struct YarnDetailView: View {
         .task { await loadProjects() }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                // Label color, like the More button: the accent purple on the glass bar falls
+                // under 4.5:1 contrast, filled or not.
                 Button("Edit") { isEditing = true }
+                    .tint(.primary)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("More", systemImage: "ellipsis") {

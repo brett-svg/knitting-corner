@@ -62,7 +62,7 @@ struct AppIconPicker: View {
                     .accessibilityAddTraits(choice == current ? [.isButton, .isSelected] : .isButton)
                 }
             } footer: {
-                Text("Changes the icon on your Home Screen.")
+                Text("Changes the icon on your Home Screen.").footerStyle()
             }
         }
         .navigationTitle("App Icon")

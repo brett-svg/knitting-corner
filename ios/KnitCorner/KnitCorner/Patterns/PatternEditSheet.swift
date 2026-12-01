@@ -172,7 +172,7 @@ struct PatternEditSheet: View {
             SectionHeader("PDF")
         } footer: {
             if pdf == nil {
-                Text("Optional. \(Brand.appName) keeps it with the pattern and reads the name, yarn and gauge from it. To read it, the PDF goes to \(Brand.appName)'s server, which uses Anthropic's Claude AI.")
+                Text("Optional. \(Brand.appName) keeps it with the pattern and reads the name, yarn and gauge from it. To read it, the PDF goes to \(Brand.appName)'s server, which uses Anthropic's Claude AI.").footerStyle()
             }
         }
     }

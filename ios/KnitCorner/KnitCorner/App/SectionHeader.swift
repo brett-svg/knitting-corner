@@ -16,3 +16,13 @@ struct SectionHeader: View {
             .accessibilityAddTraits(.isHeader)
     }
 }
+
+extension View {
+    /// Section footer text in the darker gray SectionHeader uses: the system footer gray falls just
+    /// under 4.5:1 contrast and fails the accessibility audit.
+    /// It also grows vertically, so long footers wrap instead of being cut off at large text sizes.
+    func footerStyle() -> some View {
+        foregroundStyle(Color.primary.opacity(0.75))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}

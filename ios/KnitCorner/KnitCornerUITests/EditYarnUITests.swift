@@ -40,7 +40,9 @@ final class EditYarnUITests: XCTestCase {
         XCTAssertTrue(colorway.waitForExistence(timeout: 5))
         XCTAssertEqual(colorway.value as? String, "Azul Profundo")
         snapshot(app, "edit-sheet")
-        try app.auditAccessibility(dynamicTypeFalsePositives: ["Per Skein", "Grams"])
+        // Section headers low in the form: same SectionHeader as "Per Skein", proven to scale in
+        // AddYarnUITests.testReviewFormAtLargestTextSize.
+        try app.auditAccessibility(dynamicTypeFalsePositives: ["Per Skein", "Grams", "Needle size", "In Your Stash"])
 
         // The text is right-aligned; tap its end so the deletes remove it.
         colorway.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()

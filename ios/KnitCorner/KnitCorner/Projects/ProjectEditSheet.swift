@@ -71,7 +71,7 @@ struct ProjectEditSheet: View {
                 } header: {
                     SectionHeader("For Someone?")
                 } footer: {
-                    Text("Add who it's for, and when it's needed.")
+                    Text("Add who it's for, and when it's needed.").footerStyle()
                 }
 
                 Section {

@@ -4,6 +4,8 @@ import SwiftUI
 struct ToolsView: View {
     @Environment(AuthModel.self) private var auth
     @State private var store = ToolStore()
+    /// Grows with the text size, so large icons don't overlap their labels.
+    @ScaledMetric(relativeTo: .body) private var iconWidth = 28.0
 
     var body: some View {
         NavigationStack {
@@ -37,7 +39,7 @@ struct ToolsView: View {
                 } header: {
                     SectionHeader("Storage")
                 } footer: {
-                    Text("Bins are where your yarn lives. Print a label for each one listing what's inside.")
+                    Text("Bins are where your yarn lives. Print a label for each one listing what's inside.").footerStyle()
                 }
             }
             .navigationTitle("Tools")
@@ -64,7 +66,7 @@ struct ToolsView: View {
     private func icon(_ systemImage: String) -> some View {
         Image(systemName: systemImage)
             .foregroundStyle(.tint)
-            .frame(width: 28)
+            .frame(width: iconWidth)
             .accessibilityHidden(true)
     }
 }

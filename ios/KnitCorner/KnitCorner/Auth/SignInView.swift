@@ -66,7 +66,7 @@ struct SignInView: View {
                         .onSubmit { if mode == .createAccount { focus = .invite } else { submit() } }
                 } footer: {
                     if mode == .createAccount {
-                        Text("Use at least 8 characters.")
+                        Text("Use at least 8 characters.").footerStyle()
                     }
                 }
 
@@ -80,7 +80,7 @@ struct SignInView: View {
                             .submitLabel(.go)
                             .onSubmit(submit)
                     } footer: {
-                        Text("\(Brand.appName) is invite-only for now. Enter the code you were given, like ABCD-EFGH.")
+                        Text("\(Brand.appName) is invite-only for now. Enter the code you were given, like ABCD-EFGH.").footerStyle()
                     }
                 }
 

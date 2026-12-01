@@ -92,9 +92,12 @@ final class StashUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Azul Profundo"].waitForExistence(timeout: 5), "Detail didn't open")
         sleep(1)
         snapshot(app, "detail")
-        try app.auditAccessibility()
+        // "Edit" is black on the glass toolbar button (checked in the element screenshot);
+        // the audit misreads glass buttons.
+        // Long, scrolling screen: text size is checked with `screens.sh light xxxl`.
+        try app.auditAccessibility(contrastFalsePositives: ["Edit"], skipping: .dynamicType)
         // The Projects section is below the fold; lists only create rows that are on screen.
-        let project = app.staticTexts["Featherweight Cardigan, Active"]
+        let project = app.staticTexts["Featherweight Cardigan, On the Needles"]
         for _ in 0..<4 where !project.exists { app.swipeUp() }
         XCTAssertTrue(project.waitForExistence(timeout: 5), "Projects using the yarn didn't load")
         snapshot(app, "detail-projects")
