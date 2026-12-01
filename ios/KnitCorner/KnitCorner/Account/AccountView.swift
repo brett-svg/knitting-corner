@@ -27,6 +27,10 @@ struct AccountView: View {
                     }
                 }
                 Section {
+                    Link("Privacy Policy", destination: APIClient.productionBaseURL.appending(path: "privacy"))
+                    Link("Support", destination: APIClient.productionBaseURL.appending(path: "support"))
+                }
+                Section {
                     NavigationLink("Delete Account") { DeleteAccountView() }
                 } footer: {
                     Text("Removes your account and everything in it.")

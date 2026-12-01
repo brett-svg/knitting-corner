@@ -13,7 +13,8 @@ function sameOrigin(origin: string, request: NextRequest): boolean {
   }
 }
 
-const PUBLIC_PATHS = [/^\/login/, /^\/api\/auth\//];
+// /privacy and /support are linked from the App Store listing, so anyone can read them.
+const PUBLIC_PATHS = [/^\/login/, /^\/api\/auth\//, /^\/privacy$/, /^\/support$/];
 const CHANGE_PASSWORD_PATHS = [/^\/change-password$/, /^\/api\/auth\//, /^\/auth\/signout$/];
 
 export async function middleware(request: NextRequest) {
