@@ -1,0 +1,36 @@
+{
+  "bundleId": "com.brettmeadors.KnitCorner",
+  "version": "1.0",
+  "locale": "en-US",
+  "name": "Purlfolio",
+  "subtitle": "Yarn stash, patterns, projects",
+  "primaryCategory": "LIFESTYLE",
+  "secondaryCategory": "PRODUCTIVITY",
+  "privacyPolicyUrl": "https://knit.meadors.io/privacy",
+  "supportUrl": "https://knit.meadors.io/support",
+  "copyright": "2026 Brett Meadors",
+  "promotionalText": "Snap a yarn label and Purlfolio fills in the rest. Keep your stash, patterns and projects together, on your iPhone and the web.",
+  "description": "Purlfolio is a home for everything you knit with.\n\nYOUR STASH, AT A GLANCE\n• Photograph a yarn label and your iPhone reads it: brand, yarn, colorway, weight, yardage and dye lot. Purlfolio matches it to Ravelry's yarn database to fill in the rest.\n• Browse your stash as a photo grid or a color palette. Filter by weight, search by colorway or brand, group by weight or bin.\n• Your stash works offline.\n\nPATTERNS THAT KNOW YOUR STASH\n• Add a pattern PDF and Purlfolio reads the name, gauge, yarn weight and yardage for you.\n• Open your PDFs right in the app.\n• See which yarn in your stash could make each pattern, and whether you have enough.\n\nPROJECTS FROM START TO FINISH\n• Plan a project, add yarn from your stash, and track progress.\n• Yarn on the needles is set aside, so you don't plan it twice.\n• Making a gift? Note who it's for and when it's needed.\n\nTOOLS AND STORAGE\n• Keep track of your needles, hooks and notions.\n• Organize yarn into bins and print labels listing what's inside each one.\n\nPurlfolio is invite-only for now. Ask the person who invited you for a code.",
+  "keywords": "knitting,yarn,stash,crochet,patterns,ravelry,knit,skein,fiber,project,tracker,organizer,wool",
+  "screenshots": {
+    "displayType": "APP_IPHONE_67",
+    "files": [
+      "home",
+      "stash",
+      "projects",
+      "patterns",
+      "tools"
+    ],
+    "dir": "appstore/screenshots"
+  },
+  "review": {
+    "contactFirstName": "Brett",
+    "contactLastName": "Meadors",
+    "contactEmail": "brett@brettmeadors.com",
+    "demoAccountName": "appreview@knit.meadors.io",
+    "demoPasswordFile": "build/.demo-pass",
+    "notes": "1. SCREEN RECORDING (iPhone, iOS 27, starting from app launch): {recording_link}\nIt shows: launch, registering a new account, adding yarn, signing out and in with the demo account, each tab, and the Delete Account screen (Account > Delete Account, with the password entered). Confirming there asks \"Delete your account for good?\" and \"Delete Everything\" removes the account and returns to sign-in.\n\n2. PURPOSE AND AUDIENCE\nPurlfolio is for people who knit and crochet. Knitters tend to collect yarn, patterns and tools faster than they can keep track of them, and end up buying yarn they already own or starting a project without enough of it. Purlfolio keeps an inventory of their yarn (\"stash\"), pattern PDFs, projects and tools. Photographing a yarn label fills in the yarn's details. Each pattern shows which yarn in the stash would work and whether there's enough, and projects track progress and set aside the yarn they use.\n\n3. SETUP AND ACCESS\nSign in with the demo account in this section (appreview@knit.meadors.io). It already has sample yarn, two patterns and two projects. New accounts are invite-only for now (members join with an invite code or an allowlisted email); the demo account is already allowed.\n- Stash tab: browse, search and filter yarn; tap a yarn to view, edit or delete it.\n- Add Yarn (+ on Stash): photograph a yarn label, or choose \"Enter Details Manually\". Any yarn label works.\n- Projects tab: open \"Sage Watch Cap\" to change status and progress or add yarn from the stash.\n- Patterns tab: open a pattern to see matching stash yarn. \"+\" adds a pattern; a PDF is optional.\n- Tools tab: needles, hooks, notions, storage bins and printable bin labels.\n- Account (person icon, top right): sign out, app icon, privacy policy, support, Delete Account.\nNo paid content, subscriptions or in-app purchases.\n\nUser content: everything a person adds (yarn, photos, patterns, projects) is private to their own account. Nothing is shared with or visible to other users, and there is no chat, profiles or public content, so there is nothing for users to report or block.\n\n4. EXTERNAL SERVICES\n- Our own backend (knit.meadors.io, hosted on Railway): email/password accounts, database and private file storage. No third-party sign-in.\n- Apple Vision and Foundation Models (on device): read yarn labels on the iPhone.\n- Anthropic Claude API (via our server): reads a label photo when on-device reading isn't available, and reads details from pattern PDFs the user adds. Disclosed in the app and the privacy policy.\n- Ravelry API (ravelry.com): matches a yarn's brand and name to Ravelry's public yarn database to fill in fiber, yardage and weight. Only the brand and yarn name are sent.\nNo analytics, advertising or payment services.\n\n5. REGIONS\nThe app works the same in every region. It is in English. On-device label reading needs Apple Intelligence; where that isn't available, the label is read by our server instead, with the same result.\n\n6. REGULATED INDUSTRY / THIRD-PARTY MATERIAL\nNot applicable. Purlfolio isn't in a regulated industry and includes no protected third-party material. Ravelry data is used through Ravelry's public developer API under its terms. Yarn brand names appear only as product data users enter for their own inventory.",
+    "contactPhoneFile": "build/.review-phone",
+    "recordingLinkFile": "build/.recording-link"
+  }
+}
