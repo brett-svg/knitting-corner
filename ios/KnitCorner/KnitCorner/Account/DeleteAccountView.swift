@@ -29,7 +29,7 @@ struct DeleteAccountView: View {
             }
             Section {
                 SecureField("Password", text: $password)
-                    .textContentType(.password)
+                    .textContentType(PasswordAutofill.hint(.password))
                     .submitLabel(.done)
             } header: {
                 SectionHeader("Confirm with Your Password")

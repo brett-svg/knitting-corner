@@ -10,11 +10,15 @@ struct LabelReviewForm: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // ScrollViewReader lets the form jump to the duplicate prompt: it appears at the top,
+        // but Save is at the bottom, so without the jump nothing would seem to happen.
+        ScrollViewReader { proxy in
         Form {
             header
 
             if let duplicate = scanner.duplicate {
                 duplicateSection(duplicate)
+                    .id("duplicate")
             }
 
             YarnFieldSections(draft: $scanner.draft, locations: locations,
@@ -39,7 +43,12 @@ struct LabelReviewForm: View {
                 .accessibilityIdentifier("saveYarn")
             }
         }
-        .scrollDismissesKeyboard(.interactively)
+        // Any scroll closes the keyboard, so it never sits over the Save button.
+        .scrollDismissesKeyboard(.immediately)
+        .onChange(of: scanner.duplicate != nil) { _, shown in
+            if shown { withAnimation { proxy.scrollTo("duplicate", anchor: .top) } }
+        }
+        }
     }
 
     // MARK: Header

@@ -51,7 +51,7 @@ struct SignInView: View {
 
                 Section {
                     TextField("Email", text: $email)
-                        .textContentType(.username)
+                        .textContentType(PasswordAutofill.hint(.username))
                         .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -60,7 +60,7 @@ struct SignInView: View {
                         .onSubmit { focus = .password }
 
                     SecureField("Password", text: $password)
-                        .textContentType(mode == .signIn ? .password : .newPassword)
+                        .textContentType(PasswordAutofill.hint(mode == .signIn ? .password : .newPassword))
                         .focused($focus, equals: .password)
                         .submitLabel(mode == .createAccount ? .next : .go)
                         .onSubmit { if mode == .createAccount { focus = .invite } else { submit() } }
@@ -157,4 +157,21 @@ private struct BrandHeader: View {
 #Preview {
     SignInView()
         .environment(AuthModel(tokens: InMemoryTokenStore()))
+}
+
+/// Password autofill hints. The App Store build always uses them. A DEBUG build launched with
+/// `-noPasswordAutofill` (the App Review walkthrough on a real iPhone) drops them, because the
+/// strong-password sheet otherwise takes over the field after the first typed character.
+enum PasswordAutofill {
+    static let isEnabled: Bool = {
+        #if DEBUG
+        return !CommandLine.arguments.contains("-noPasswordAutofill")
+        #else
+        return true
+        #endif
+    }()
+
+    static func hint(_ type: UITextContentType) -> UITextContentType? {
+        isEnabled ? type : nil
+    }
 }

@@ -33,7 +33,7 @@ extension UITestSupport {
                     finished: "2026-10-02"),
         ],
         patterns: [
-            pattern("pt1", "Featherweight", designer: "Hannah Fettig", weight: "Fingering", yards: 800,
+            pattern("pt1", "Featherweight", designer: "Mara Lindqvist", weight: "Fingering", yards: 800,
                     garment: "Cardigan", pdf: true, cover: "#FFE4E6,#FDBA74,#C084FC"),
             pattern("pt2", "Stillwater Shawl", designer: "Anna Knits", weight: "Lace", yards: 220,
                     garment: "Shawl", pdf: false, cover: "#E9D5FF,#A78BFA,#60A5FA"),
