@@ -54,6 +54,8 @@ nonisolated struct ProjectDTO: Codable, Equatable, Sendable, Identifiable {
     var patternYardage: Int?
     var notes: String?
     var imageUrl: String?
+    /// The row counter (absent from older servers).
+    var rowCount: Int?
 
     /// Gradient colors for the hero (empty when the hero is a photo).
     var heroHexes: [String] { Swatch.hexes(fromCSS: hero) }

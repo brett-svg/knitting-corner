@@ -8,6 +8,8 @@ final class ProjectStore {
     private(set) var projects: [ProjectDTO] = []
     private(set) var errorMessage: String?
     private(set) var hasLoaded = false
+    /// Showing what was saved on the phone, because the server couldn't be reached.
+    private(set) var isOffline = false
 
     struct StatusSection: Identifiable {
         let status: ProjectStatus
@@ -30,6 +32,7 @@ final class ProjectStore {
     func refresh(auth: AuthModel) async {
         do {
             projects = try await auth.api.projects()
+            isOffline = auth.api.lastReplyWasSaved
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription

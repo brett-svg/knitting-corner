@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getProjects, getStats, getYarns } from "@/lib/data";
 import { getUser } from "@/lib/auth";
 import { YarnCard } from "@/components/YarnCard";
-import { STATUS_LABEL, formatDay } from "@/lib/wording";
+import { STATUS_LABEL, formatDay, projectBackground } from "@/lib/wording";
 
 export const dynamic = "force-dynamic";
 
@@ -84,7 +84,7 @@ export default async function Home() {
               >
                 <div
                   className="aspect-[16/7] w-full"
-                  style={{ background: p.hero }}
+                  style={{ background: projectBackground(p) }}
                 />
                 <div className="space-y-3 p-5">
                   <div className="flex items-center justify-between">

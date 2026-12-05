@@ -137,6 +137,8 @@ export const projects = pgTable("projects", {
   recipient: text("recipient"),
   giftDate: date("gift_date"),
   finishedAt: date("finished_at"),
+  // The row counter on the project page and in the app.
+  rowCount: integer("row_count").notNull().default(0),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

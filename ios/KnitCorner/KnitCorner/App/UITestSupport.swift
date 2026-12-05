@@ -49,6 +49,18 @@ enum UITestSupport {
         }
         let prefix = "/api/yarns/"
         guard path.hasPrefix(prefix) else { return nil }
+        if path.hasSuffix("/photo") { return (200, ok) }
+        if path == "/api/yarns/move", request.httpMethod == "POST" {
+            let body = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+            let ids = Set((body["ids"] as? [String]) ?? [])
+            let bin = body["locationId"] as? String
+            stash.withLock { yarns in
+                for i in yarns.indices where ids.contains(yarns[i].id) {
+                    yarns[i] = yarns[i].applying(["storage_location_id": bin as Any], locations: locations)
+                }
+            }
+            return (200, Data(#"{"ok":true,"moved":\#(ids.count)}"#.utf8))
+        }
         let id = String(path.dropFirst(prefix.count))
         switch request.httpMethod {
         case "PATCH":

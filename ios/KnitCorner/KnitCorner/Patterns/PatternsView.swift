@@ -20,6 +20,8 @@ struct PatternsView: View {
                     WeightChips(selection: $weight)
                     if let message = store.errorMessage {
                         ErrorRow(message: message).padding(.horizontal)
+                    } else if store.isOffline {
+                        OfflineNote().padding(.horizontal)
                     }
                     // Top-aligned: cards whose text wraps are taller, and centering would stagger the covers.
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 16, alignment: .top)], spacing: 20) {
@@ -40,6 +42,13 @@ struct PatternsView: View {
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: "Search patterns")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
+                        WhatCanIMakeView()
+                    } label: {
+                        Label("What Can I Make?", systemImage: "sparkles")
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Add Pattern", systemImage: "plus") { isAdding = true }
                         .buttonStyle(.glassProminent)

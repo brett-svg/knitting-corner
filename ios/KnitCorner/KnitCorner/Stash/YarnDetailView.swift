@@ -96,6 +96,14 @@ struct YarnDetailView: View {
             }
 
             Section {
+                NavigationLink {
+                    WhatCanIMakeView(startingYarnID: yarn.id)
+                } label: {
+                    Label("What Can I Make With This?", systemImage: "sparkles")
+                }
+            }
+
+            Section {
                 ValueRow(title: "Bin") {
                     Text(yarn.locationName.isEmpty ? String(localized: "Not in a bin") : yarn.locationName)
                 }

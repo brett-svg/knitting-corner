@@ -35,6 +35,11 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
   if (typeof body.progress === "number")
     update.progress = String(Math.max(0, Math.min(1, body.progress)));
+  if (body.rowCount !== undefined) {
+    if (!Number.isInteger(body.rowCount) || body.rowCount < 0 || body.rowCount > 100000)
+      return NextResponse.json({ error: "Row count must be a whole number" }, { status: 400 });
+    update.rowCount = body.rowCount;
+  }
   if (typeof body.recipient === "string" || body.recipient === null)
     update.recipient = body.recipient?.trim() || null;
   if (typeof body.giftDate === "string" || body.giftDate === null)

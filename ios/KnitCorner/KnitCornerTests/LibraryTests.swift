@@ -247,3 +247,63 @@ struct YarnNameTests {
         #expect(YarnName(brand: "", productLine: "", colorway: "").headline == "Unnamed yarn")
     }
 }
+
+@MainActor
+struct PostLaunchTests {
+    private func pattern(_ id: String, weight: String?, yards: Int?) -> PatternDTO {
+        PatternDTO(id: id, name: id, designer: nil, externalUrl: nil, pdfPath: nil, yarnWeight: weight,
+                   requiredYardage: yards, needleSize: nil, notes: nil, cover: "", coverUrl: nil, gauge: nil,
+                   sizes: nil, construction: nil, techniques: nil, garmentType: nil, recommendedYarn: nil,
+                   createdAt: "2026-12-01")
+    }
+
+    @Test func libraryMatchesWeightAndYardageBiggestFirst() {
+        let all = [pattern("small", weight: "DK", yards: 200), pattern("big", weight: "DK", yards: 900),
+                   pattern("too-big", weight: "DK", yards: 2000), pattern("other", weight: "Lace", yards: 100),
+                   pattern("any", weight: nil, yards: nil)]
+        let ids = MakeMatch.library(all, weight: .dk, yardsOnHand: 1000).map(\.id)
+        #expect(ids == ["big", "small", "any"])
+    }
+
+    @Test func savedSuggestionKeepsItsDetails() throws {
+        let json = #"{"id":7,"name":"Hat","url":"https://www.ravelry.com/patterns/library/hat","designer":"Ann","photo":null,"yardage":200,"yardageMax":260,"weight":"DK","gauge":"22 sts","needles":["US 6","US 7"],"free":true,"price":null,"currencySymbol":null,"match":"weight"}"#
+        let s = try JSONDecoder().decode(SuggestionDTO.self, from: Data(json.utf8))
+        #expect(s.yardageText == "200–260 yds")
+        #expect(s.priceText == "Free")
+        let f = s.asPatternFields
+        #expect(f.weight == .dk && f.requiredYardage == "200" && f.needleSize == "US 6, US 7")
+        #expect(f.problem() == nil)
+    }
+
+    @Test func rowCountDecodesAndDefaults() throws {
+        let json = #"{"id":"p","name":"Hat","status":"Active","progress":0.1,"yarnIds":[],"hero":"","updatedAt":"2026-12-01","recipient":null,"giftDate":null,"finishedAt":null,"rowCount":12}"#
+        let p = try JSONDecoder().decode(ProjectDTO.self, from: Data(json.utf8))
+        #expect(p.rowCount == 12)
+    }
+}
+
+@MainActor
+struct OfflineResponsesTests {
+    @Test func projectsComeFromThePhoneWithoutASignal() async throws {
+        let folder = URL.temporaryDirectory.appending(path: "offline-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let offline = OfflineResponses(folder: folder)
+        let json = #"{"projects":[{"id":"p","name":"Hat","status":"Active","progress":0.1,"yarnIds":[],"hero":"","updatedAt":"2026-12-01","recipient":null,"giftDate":null,"finishedAt":null}]}"#
+        let online = StubTransport(["/api/projects": .init(status: 200, json: json)])
+        _ = try await online.client(token: "t", offline: offline).projects()
+
+        let api = StubTransport(failWith: .notConnectedToInternet).client(token: "t", offline: offline)
+        let projects = try await api.projects()
+        #expect(projects.map(\.name) == ["Hat"])
+        #expect(api.lastReplyWasSaved)
+    }
+
+    @Test func onlyProjectAndPatternReadsAreKept() {
+        #expect(OfflineResponses.isKept("api/projects"))
+        #expect(OfflineResponses.isKept("api/patterns/abc"))
+        #expect(!OfflineResponses.isKept("api/yarns"))
+        #expect(!OfflineResponses.isKept("api/projects?x=1"))
+        let file = OfflineResponses(folder: URL(filePath: "/c")).file(for: "api/projects/../x")
+        #expect(file.deletingLastPathComponent().path() == "/c/" && !file.lastPathComponent.contains(".."))
+    }
+}

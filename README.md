@@ -120,6 +120,19 @@ returns the label unchanged with `matchedBy: "none"`.
 - Patterns include `pdfUrl`, the owner-gated file URL for the PDF (`pdfPath` is the storage key).
 - `PATCH /api/tools` with `{ kind, id, quantity }` changes a needle's, hook's or notion's quantity.
 
+### Row counter, using up yarn, photos (December 2026)
+
+- Projects include `rowCount` (integer, default 0; migration `0005_row_counter`). `PATCH /api/projects/:id`
+  takes `rowCount` (0–100000).
+- `POST /api/projects/:id/use-yarn` with `{ "yarns": [{ "yarnId", "skeinsUsed" }] }` takes used skeins out
+  of the stash in one transaction. Only yarn linked to that project counts; yarn with none left is deleted.
+  Returns `{ ok, updated, deleted }`. The app offers it when a project is marked Completed.
+- `POST /api/yarns/:id/photo` and `POST /api/projects/:id/photo`: multipart with one `photo` field
+  (JPEG/PNG/WebP/HEIC, up to 10 MB). Replaces the photo, deletes the old file, returns `{ ok, imageUrl }`.
+- The app also uses these existing website endpoints: `POST /api/yarns/move` (`{ ids, locationId }`,
+  multi-select Move to Bin), `GET /api/suggestions` (What Can I Make?), and `/api/sessions/…`
+  (Count a Batch: list, create, items, commit).
+
 ### Security notes
 
 - Sign-in is limited to 30 tries per IP and 10 per email every 10 minutes, sign-up to 10 per IP

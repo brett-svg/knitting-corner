@@ -3,9 +3,11 @@ import Link from "next/link";
 import { getPatterns, getProject, getYarns } from "@/lib/data";
 import { ProjectEditor } from "@/components/ProjectEditor";
 import { ProjectDetailsForm } from "@/components/ProjectDetailsForm";
+import { RowCounter } from "@/components/RowCounter";
+import { UseUpYarn } from "@/components/UseUpYarn";
 import { ProjectAllocationEditor } from "@/components/ProjectAllocationEditor";
 import { ColorPreview } from "@/components/ColorPreview";
-import { formatDay } from "@/lib/wording";
+import { formatDay, projectBackground } from "@/lib/wording";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +34,7 @@ export default async function ProjectDetailPage({
     <div className="space-y-10">
       <div
         className="aspect-[16/6] w-full overflow-hidden rounded-2xl"
-        style={{ background: project.hero }}
+        style={{ background: projectBackground(project) }}
       />
 
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -70,6 +72,12 @@ export default async function ProjectDetailPage({
       </header>
 
       <ProjectEditor project={project} />
+
+      {project.status === "Completed" && allocated.length > 0 && (
+        <UseUpYarn projectId={project.id} yarns={allocated} />
+      )}
+
+      {project.status !== "Completed" && <RowCounter projectId={project.id} initial={project.rowCount ?? 0} />}
 
       {(project.notes || project.finishedAt) && (
         <section className="card space-y-2 p-6">

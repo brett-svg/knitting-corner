@@ -70,5 +70,11 @@ First app for its developer: explain non-obvious Apple concepts briefly when int
   - Vision text recognition never answers in the simulator: Vision tests are skipped there, and app code
     wraps Vision and on-device model calls in `Deadline.run` so a stall can't hang a screen.
   - When hosting unit tests the app shows a blank window (no network, no Keychain), which keeps runs fast.
+- Post-launch features: row counter (`RowCounterView`), Use Up Yarn after finishing (`UseUpYarnSheet`),
+  photo replace (`PhotoChangeSection`), Select → Move to Bin (Stash menu), What Can I Make? (`Patterns/`),
+  Count a Batch (`Batch/`, server scan sessions). Projects and patterns work offline through
+  `OfflineResponses` (last good GET replies on disk, wiped on sign-out); the lists show `OfflineNote`.
+  UI tests: `PostLaunchUITests`. On iOS 27.2 the Dynamic Type audit flags random standard List rows,
+  so list-heavy screens skip it and `testLargestTextSize` screenshots them at AX-XXXL instead.
 - Text in grids or custom list rows: add `.fixedSize(horizontal: false, vertical: true)` if the audit reports "Text clipped".
   Prefer an `HStack` icon+text over `Label` in tight rows.

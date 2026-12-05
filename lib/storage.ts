@@ -38,7 +38,7 @@ function client(): S3Client {
 
 const bucket = () => process.env.S3_BUCKET!;
 
-export const OBJECT_KINDS = ["yarn-photos", "pattern-pdfs", "pattern-covers"] as const;
+export const OBJECT_KINDS = ["yarn-photos", "pattern-pdfs", "pattern-covers", "project-photos"] as const;
 type ObjectKind = (typeof OBJECT_KINDS)[number];
 
 // Keys are namespaced by owner: <kind>/<userId>/<uuid>.<ext>

@@ -19,6 +19,28 @@ final class StashStore {
         try? StashSync.remove(id: id, from: context)
     }
 
+    /// Files many yarns in one bin (nil takes them out of any bin), then reloads.
+    func move(_ ids: Set<String>, toBin binID: String?, auth: AuthModel, context: ModelContext) async -> Bool {
+        struct Body: Encodable { let ids: [String]; let locationId: String? }
+        struct Moved: Decodable { let ok: Bool; let moved: Int }
+        do {
+            let _: Moved = try await auth.api.send("POST", "api/yarns/move", body: Body(ids: Array(ids), locationId: binID))
+            await refresh(api: auth.api, context: context, auth: auth)
+            return true
+        } catch {
+            report(error)
+            auth.handle(error)
+            return false
+        }
+    }
+
+    func addBin(named name: String, auth: AuthModel) async throws -> String {
+        struct Reply: Decodable { struct Bin: Decodable { let id: String }; let location: Bin }
+        struct Body: Encodable { let name: String }
+        let reply: Reply = try await auth.api.send("POST", "api/locations", body: Body(name: name))
+        return reply.location.id
+    }
+
     /// Shows a failed action (like a delete from the grid) in the stash's error row.
     func report(_ error: Error) {
         errorMessage = error.localizedDescription

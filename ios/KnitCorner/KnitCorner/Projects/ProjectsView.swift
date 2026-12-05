@@ -12,6 +12,8 @@ struct ProjectsView: View {
             List {
                 if let message = store.errorMessage {
                     Section { ErrorRow(message: message) }
+                } else if store.isOffline {
+                    Section { OfflineNote() }
                 }
                 ForEach(store.sections) { section in
                     Section {

@@ -72,3 +72,8 @@ export function localToday(now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
+
+// A project's picture as a CSS background: its photo when it has one, else its color gradient.
+export function projectBackground(p: { hero: string; imageUrl?: string | null }): string {
+  return p.imageUrl ? `center / cover no-repeat url("${p.imageUrl}")` : p.hero;
+}

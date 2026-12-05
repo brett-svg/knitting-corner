@@ -14,16 +14,21 @@ final class APIClient {
     let baseURL: URL
     var token: String?
     private let transport: Transport
+    private let offline: OfflineResponses?
+    /// True when the last project/pattern reply came from the phone because the network failed.
+    private(set) var lastReplyWasSaved = false
     private let logger = Logger(subsystem: "com.brettmeadors.KnitCorner", category: "API")
 
     init(
         baseURL: URL = APIClient.productionBaseURL,
         token: String? = nil,
-        transport: @escaping Transport = { try await URLSession.shared.data(for: $0) }
+        transport: @escaping Transport = { try await URLSession.shared.data(for: $0) },
+        offline: OfflineResponses? = .shared
     ) {
         self.baseURL = baseURL
         self.token = token
         self.transport = transport
+        self.offline = offline
     }
 
     // MARK: Endpoints
@@ -180,11 +185,29 @@ final class APIClient {
     func send<Body: Encodable, Response: Decodable>(
         _ method: String, _ path: String, body: Body?
     ) async throws -> Response {
-        let (data, http) = try await exchange(method, path, body: body)
+        let keeps = method == "GET" && OfflineResponses.isKept(path) ? offline : nil
+        let data: Data
+        let http: HTTPURLResponse
+        do {
+            (data, http) = try await exchange(method, path, body: body)
+        } catch APIError.network(let code) {
+            // No signal: fall back to the last reply saved on the phone, if there is one.
+            if let keeps, let saved = keeps.saved(for: path),
+               let reply = try? JSONDecoder().decode(Response.self, from: saved) {
+                lastReplyWasSaved = true
+                return reply
+            }
+            throw APIError.network(code)
+        }
         guard (200..<300).contains(http.statusCode) else {
             throw Self.error(status: http.statusCode, data: data)
         }
-        return try decode(Response.self, from: data, context: "\(method) /\(path)")
+        let reply = try decode(Response.self, from: data, context: "\(method) /\(path)")
+        if let keeps {
+            keeps.save(data, for: path)
+            lastReplyWasSaved = false
+        }
+        return reply
     }
 
     private func decode<Response: Decodable>(_ type: Response.Type, from data: Data, context: String) throws -> Response {

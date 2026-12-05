@@ -7,6 +7,10 @@ enum Plural {
         String(AttributedString(localized: "^[\(count) skein](inflect: true)").characters)
     }
 
+    static func yarns(_ count: Int) -> String {
+        String(AttributedString(localized: "^[\(count) yarn](inflect: true)").characters)
+    }
+
     static func projects(_ count: Int) -> String {
         String(AttributedString(localized: "^[\(count) project](inflect: true)").characters)
     }

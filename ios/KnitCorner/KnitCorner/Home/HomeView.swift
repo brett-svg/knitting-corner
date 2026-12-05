@@ -20,6 +20,7 @@ struct HomeView: View {
     enum HomeRoute: Hashable {
         case project(String)
         case yarn(String)
+        case batches
     }
 
     var body: some View {
@@ -45,6 +46,7 @@ struct HomeView: View {
                 switch route {
                 case .project(let id): ProjectDetailView(projectID: id, store: projects)
                 case .yarn(let id): YarnDetailView(yarnID: id, store: stash)
+                case .batches: BatchListView()
                 }
             }
             .sheet(isPresented: $isAddingYarn) {
@@ -153,6 +155,9 @@ struct HomeView: View {
     private var quickActions: some View {
         Section {
             Button("Add Yarn", systemImage: "camera") { isAddingYarn = true }
+            NavigationLink(value: HomeRoute.batches) {
+                Label("Count a Batch", systemImage: "camera.on.rectangle")
+            }
             Button("New Project", systemImage: "plus.circle") { isCreatingProject = true }
         } header: {
             SectionHeader("Quick Actions")

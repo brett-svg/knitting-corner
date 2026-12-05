@@ -15,6 +15,12 @@ struct StashView: View {
     @State private var isAddingYarn = false
     @State private var editing: StashYarn?
     @State private var deleting: StashYarn?
+    @State private var isSelecting = false
+    @State private var selected: Set<String> = []
+    @State private var isNamingNewBin = false
+    @State private var newBinName = ""
+    @State private var isMoving = false
+    @State private var isShowingBatches = false
 
     private var effectiveFilter: StashFilter {
         var f = filter
@@ -32,8 +38,9 @@ struct StashView: View {
                         ErrorRow(message: message)
                             .padding(.horizontal)
                     }
-                    StashResults(filter: effectiveFilter, layout: layout, zoom: zoom,
-                                 onEdit: { editing = $0 }, onDelete: { deleting = $0 })
+                    StashResults(filter: effectiveFilter, layout: isSelecting ? .grid : layout, zoom: zoom,
+                                 onEdit: { editing = $0 }, onDelete: { deleting = $0 },
+                                 selection: isSelecting ? $selected : nil)
                 }
                 .padding(.bottom, 24)
             }
@@ -59,6 +66,20 @@ struct StashView: View {
                 }
                 AccountToolbarItem()
             }
+            .safeAreaInset(edge: .bottom) {
+                if isSelecting { moveBar }
+            }
+            .alert("New Bin", isPresented: $isNamingNewBin) {
+                TextField("Name", text: $newBinName)
+                Button("Move") {
+                    let name = newBinName.trimmingCharacters(in: .whitespaces)
+                    Task { await moveToNewBin(named: name) }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("A box, drawer or shelf for the selected yarn.")
+            }
+            .navigationDestination(isPresented: $isShowingBatches) { BatchListView() }
             .refreshable { await refresh() }
             .task { await refresh() }
             .sheet(isPresented: $isAddingYarn) {
@@ -81,8 +102,70 @@ struct StashView: View {
         }
     }
 
+    /// Shown in Select mode: how many are chosen, and where to move them.
+    private var moveBar: some View {
+        HStack(spacing: 12) {
+            Button("Done") {
+                isSelecting = false
+                selected = []
+            }
+            .buttonStyle(.bordered)
+            Text(selected.isEmpty ? String(localized: "Tap yarn to select it") : Plural.yarns(selected.count) + " " + String(localized: "selected"))
+                .font(.subheadline.weight(.medium))
+                .frame(maxWidth: .infinity)
+                .multilineTextAlignment(.center)
+            if !selected.isEmpty {
+                Menu {
+                    ForEach(store.locations) { bin in
+                        Button(bin.name) { Task { await move(to: bin.id) } }
+                    }
+                    Button("No Bin", systemImage: "tray") { Task { await move(to: nil) } }
+                    Divider()
+                    Button("New Bin…", systemImage: "plus") {
+                        newBinName = ""
+                        isNamingNewBin = true
+                    }
+                } label: {
+                    if isMoving { ProgressView() } else { Label("Move to Bin", systemImage: "shippingbox") }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(isMoving)
+                .accessibilityIdentifier("moveToBin")
+            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 10)
+        .background(.bar)
+    }
+
+    private func move(to binID: String?) async {
+        isMoving = true
+        defer { isMoving = false }
+        if await store.move(selected, toBin: binID, auth: auth, context: context) {
+            selected = []
+            isSelecting = false
+        }
+    }
+
+    private func moveToNewBin(named name: String) async {
+        guard !name.isEmpty else { return }
+        do {
+            let id = try await store.addBin(named: name, auth: auth)
+            await move(to: id)
+        } catch {
+            store.report(error)
+            auth.handle(error)
+        }
+    }
+
     private var optionsMenu: some View {
         Menu("Sort and Filter", systemImage: "line.3.horizontal.decrease") {
+            Button("Count a Batch", systemImage: "camera.on.rectangle") { isShowingBatches = true }
+            Button("Select Yarn", systemImage: "checkmark.circle") {
+                selected = []
+                isSelecting = true
+            }
+            Divider()
             Picker("Sort By", selection: $sort) {
                 ForEach(StashSort.allCases) { Text($0.label).tag($0) }
             }

@@ -33,8 +33,8 @@ final class StubTransport: Sendable {
     }
 
     @MainActor
-    func client(token: String? = nil) -> APIClient {
-        APIClient(baseURL: URL(string: "https://example.test")!, token: token, transport: transport)
+    func client(token: String? = nil, offline: OfflineResponses? = nil) -> APIClient {
+        APIClient(baseURL: URL(string: "https://example.test")!, token: token, transport: transport, offline: offline)
     }
 }
 

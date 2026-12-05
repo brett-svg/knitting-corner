@@ -59,7 +59,8 @@ extension UITestSupport {
                    hero: gradient(hero), updatedAt: "2026-11-20", recipient: recipient, giftDate: gift,
                    finishedAt: finished, patternId: pattern?.0, patternName: pattern?.1,
                    patternYardage: id == "p1" ? 800 : nil,
-                   notes: id == "p1" ? "Knitting the medium. Sleeves are a bit long; take out an inch." : nil)
+                   notes: id == "p1" ? "Knitting the medium. Sleeves are a bit long; take out an inch." : nil,
+                   rowCount: id == "p1" ? 42 : nil)
     }
 
     private nonisolated static func pattern(
@@ -95,6 +96,19 @@ extension UITestSupport {
         case "patterns": return patternsReply(method, parts, body, request.httpBody)
         case "tools": return toolsReply(method, body, query)
         case "locations": return binsReply(method, parts, body)
+        case "sessions": return batchReply(method, parts)
+        case "suggestions":
+            return (200, Data("""
+                {"enabled":true,"demo":true,"weight":"Worsted","yardsOnHand":1000,"linkedYarns":1,"suggestions":[
+                {"id":1,"name":"Simple Ribbed Hat","url":"https://www.ravelry.com/patterns/library/example-hat","sourceUrl":null,
+                 "designer":"Sample Designer","photo":null,"yardage":180,"yardageMax":240,"weight":"Worsted","weightName":"Worsted",
+                 "gauge":"20 sts = 4 in","needles":["US 8 - 5.0 mm"],"free":true,"price":null,"currency":null,"currencySymbol":null,
+                 "craft":"Knitting","categories":["hat"],"yarnIds":[],"popularity":1200,"match":"yarn"},
+                {"id":2,"name":"Weekend Cowl","url":"https://www.ravelry.com/patterns/library/example-cowl","sourceUrl":null,
+                 "designer":"Another Designer","photo":null,"yardage":300,"yardageMax":null,"weight":"Worsted","weightName":"Worsted",
+                 "gauge":null,"needles":[],"free":false,"price":6.0,"currency":"USD","currencySymbol":"$",
+                 "craft":"Knitting","categories":["cowl"],"yarnIds":[],"popularity":800,"match":"weight"}]}
+                """.utf8))
         case "labels": return (200, samplePDF(pages: 1))
         case "files" where path.hasSuffix(".pdf"): return (200, samplePDF(pages: 3))
         default: return nil
@@ -135,6 +149,20 @@ extension UITestSupport {
         }
 
         let id = parts[2]
+        if parts.count == 4, parts[3] == "photo" { return ok }
+        if parts.count == 4, parts[3] == "use-yarn" {
+            // Take used skeins out of the fake stash; yarn with none left goes.
+            let items = (body["yarns"] as? [[String: Any]]) ?? []
+            stash.withLock { yarns in
+                for item in items {
+                    guard let yid = item["yarnId"] as? String, let n = item["skeinsUsed"] as? Int,
+                          let i = yarns.firstIndex(where: { $0.id == yid }) else { continue }
+                    let left = yarns[i].skeins - n
+                    if left <= 0 { yarns.remove(at: i) } else { yarns[i] = yarns[i].with(skeins: left) }
+                }
+            }
+            return ok
+        }
         if parts.count == 4, parts[3] == "yarns" {
             let yarnID = method == "POST" ? body["yarnId"] as? String : query["yarnId"]
             guard let yarnID else { return notFound }
@@ -318,7 +346,7 @@ private extension ProjectDTO {
         ProjectDTO(id: id, name: name, status: status, progress: progress, yarnIds: ids, hero: hero,
                    updatedAt: updatedAt, recipient: recipient, giftDate: giftDate, finishedAt: finishedAt,
                    patternId: patternId, patternName: patternName, patternYardage: patternYardage, notes: notes,
-                   imageUrl: imageUrl)
+                   imageUrl: imageUrl, rowCount: rowCount)
     }
 
     nonisolated func applying(_ f: [String: Any], patternName newPatternName: String?) -> ProjectDTO {
@@ -333,7 +361,46 @@ private extension ProjectDTO {
             finishedAt: newStatus == .completed && status != .completed ? "2026-11-29" : finishedAt,
             patternId: text("patternId", patternId), patternName: patternChanged ? newPatternName : patternName,
             patternYardage: patternChanged ? nil : patternYardage,
-            notes: text("notes", notes), imageUrl: imageUrl)
+            notes: text("notes", notes), imageUrl: imageUrl,
+            rowCount: (f["rowCount"] as? Int) ?? rowCount)
+    }
+}
+
+extension YarnDTO {
+    nonisolated func with(skeins: Int) -> YarnDTO {
+        YarnDTO(id: id, brand: brand, productLine: productLine, colorway: colorway, dyeLot: dyeLot, fiber: fiber,
+                weight: weight, yardage: yardage, meters: meters, skeinGrams: skeinGrams, skeins: skeins,
+                swatch: swatch, imageUrl: imageUrl, locationId: locationId, locationName: locationName,
+                reserved: reserved, notes: notes, addedAtIso: addedAtIso, needleSize: needleSize)
+    }
+}
+
+extension UITestSupport {
+    /// One batch with two read skeins, so the Count a Batch screens have something to show.
+    nonisolated static func batchReply(_ method: String, _ parts: [String]) -> (status: Int, body: Data) {
+        let ok = Data(#"{"ok":true}"#.utf8)
+        if parts.count == 2, method == "POST" { return (200, Data(#"{"ok":true,"id":"b1"}"#.utf8)) }
+        if parts.count == 2 {
+            return (200, Data("""
+                {"sessions":[{"id":"b1","name":"Retreat haul","status":"open","defaultLocationId":null,"defaultLocationName":null,
+                 "createdAt":"2026-12-01T10:00:00Z","updatedAt":"2026-12-01T10:00:00Z","counts":{"total":2,"skeins":3}}]}
+                """.utf8))
+        }
+        if parts.count == 4, parts[3] == "commit" {
+            return (200, Data(#"{"ok":true,"inserted":1,"merged":1,"skipped":0}"#.utf8))
+        }
+        if parts.count == 3, method == "GET" {
+            return (200, Data("""
+                {"session":{"id":"b1","name":"Retreat haul","status":"open","defaultLocationId":null,"defaultLocationName":null,
+                 "createdAt":"2026-12-01T10:00:00Z","updatedAt":"2026-12-01T10:00:00Z","counts":{"total":2,"skeins":3}},
+                 "items":[
+                 {"id":"i1","seq":1,"status":"extracted","imageUrls":[],"label":{"brand":"Malabrigo Yarn","productLine":"Rios","colorway":"Azul Profundo","weightCategory":"Worsted"},
+                  "raw":null,"ravelry":null,"skeins":2,"match":null,"mergeIntoMatch":false,"locationId":null,"notes":null,"error":null,"committedYarnId":null,"updatedAt":"2026-12-01T10:00:00Z"},
+                 {"id":"i2","seq":2,"status":"accepted","imageUrls":[],"label":{"brand":"Brooklyn Tweed","productLine":"Shelter","colorway":"Hayloft","weightCategory":"Worsted"},
+                  "raw":null,"ravelry":null,"skeins":1,"match":null,"mergeIntoMatch":false,"locationId":null,"notes":null,"error":null,"committedYarnId":null,"updatedAt":"2026-12-01T10:00:00Z"}]}
+                """.utf8))
+        }
+        return (200, ok)
     }
 }
 

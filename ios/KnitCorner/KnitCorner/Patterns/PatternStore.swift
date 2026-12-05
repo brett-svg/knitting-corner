@@ -7,10 +7,13 @@ final class PatternStore {
     private(set) var patterns: [PatternDTO] = []
     private(set) var errorMessage: String?
     private(set) var hasLoaded = false
+    /// Showing what was saved on the phone, because the server couldn't be reached.
+    private(set) var isOffline = false
 
     func refresh(auth: AuthModel) async {
         do {
             patterns = try await auth.api.patterns()
+            isOffline = auth.api.lastReplyWasSaved
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription

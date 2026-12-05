@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import clsx from "clsx";
 import type { Project, Yarn } from "@/lib/mock";
 import { YarnSwatch } from "@/components/YarnSwatch";
-import { STATUS_LABEL, plural } from "@/lib/wording";
+import { STATUS_LABEL, plural, projectBackground } from "@/lib/wording";
 
 type StatusFilter = "All" | Project["status"];
 
@@ -114,7 +114,7 @@ export function ProjectsClient({
               >
                 <div
                   className="aspect-[16/8] w-full"
-                  style={{ background: p.hero }}
+                  style={{ background: projectBackground(p) }}
                 />
                 <div className="space-y-3 p-5">
                   <div className="flex items-center justify-between">

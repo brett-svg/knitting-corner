@@ -11,6 +11,8 @@ struct StashResults: View {
     let zoom: Namespace.ID
     var onEdit: (StashYarn) -> Void = { _ in }
     var onDelete: (StashYarn) -> Void = { _ in }
+    /// Non-nil while choosing yarn (Select mode): taps tick cards instead of opening them.
+    var selection: Binding<Set<String>>?
 
     /// Stored as a plain `Query` rather than with the `@Query` macro, because the macro needs a
     /// fixed `sectionBy:` and grouping here changes at runtime. SwiftUI still keeps it live.
@@ -18,7 +20,9 @@ struct StashResults: View {
     private var sections: SectionedResults<StashYarn, String> { query.wrappedValue }
 
     init(filter: StashFilter, layout: StashLayout, zoom: Namespace.ID,
-         onEdit: @escaping (StashYarn) -> Void = { _ in }, onDelete: @escaping (StashYarn) -> Void = { _ in }) {
+         onEdit: @escaping (StashYarn) -> Void = { _ in }, onDelete: @escaping (StashYarn) -> Void = { _ in },
+         selection: Binding<Set<String>>? = nil) {
+        self.selection = selection
         self.filter = filter
         self.layout = layout
         self.zoom = zoom
@@ -48,12 +52,16 @@ struct StashResults: View {
                     // Top-aligned: cards whose text wraps are taller, and centering would stagger the photos.
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 16, alignment: .top)], spacing: 20) {
                         ForEach(section) { yarn in
-                            NavigationLink(value: yarn.id) {
-                                YarnCard(yarn: yarn)
+                            if let selection {
+                                selectableCard(yarn, selection: selection)
+                            } else {
+                                NavigationLink(value: yarn.id) {
+                                    YarnCard(yarn: yarn)
+                                }
+                                .buttonStyle(.plain)
+                                .matchedTransitionSource(id: yarn.id, in: zoom)
+                                .contextMenu { actions(for: yarn) }
                             }
-                            .buttonStyle(.plain)
-                            .matchedTransitionSource(id: yarn.id, in: zoom)
-                            .contextMenu { actions(for: yarn) }
                         }
                     }
                 } header: {
@@ -79,6 +87,26 @@ struct StashResults: View {
         .background(Color(.systemBackground).opacity(0.95))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+    }
+
+    private func selectableCard(_ yarn: StashYarn, selection: Binding<Set<String>>) -> some View {
+        let isSelected = selection.wrappedValue.contains(yarn.id)
+        return Button {
+            if isSelected { selection.wrappedValue.remove(yarn.id) } else { selection.wrappedValue.insert(yarn.id) }
+        } label: {
+            YarnCard(yarn: yarn)
+                .overlay(alignment: .topTrailing) {
+                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        .font(.title)
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(isSelected ? Color.white : Color.white, isSelected ? Brand.accent : Color.black.opacity(0.35))
+                        .padding(10)
+                        .accessibilityHidden(true)
+                }
+                .opacity(isSelected ? 1 : 0.85)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     /// Long-press actions on a yarn. VoiceOver offers them in the Actions rotor.

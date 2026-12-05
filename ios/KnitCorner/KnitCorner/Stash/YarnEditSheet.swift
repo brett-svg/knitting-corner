@@ -11,8 +11,13 @@ struct YarnEditSheet: View {
     @State private var editor: YarnEditor
     @State private var isConfirmingDiscard = false
 
+    private let photoPath: String?
+    private let swatchHexes: [String]
+
     init(yarn: StashYarn, locations: [StorageLocationDTO]) {
         self.locations = locations
+        photoPath = yarn.imagePath
+        swatchHexes = yarn.swatchHexes
         _editor = State(initialValue: YarnEditor(yarn: yarn))
     }
 
@@ -21,6 +26,13 @@ struct YarnEditSheet: View {
             Form {
                 if let message = editor.errorMessage {
                     Section { ErrorRow(message: message) }
+                }
+                PhotoChangeSection(path: photoPath, swatchHexes: swatchHexes) { jpeg in
+                    try await auth.api.uploadYarnPhoto(jpeg, yarn: editor.yarnID)
+                    // Show the new photo everywhere: refresh this yarn on the phone.
+                    if let fresh = try? await auth.api.yarn(id: editor.yarnID).yarn {
+                        try? StashSync.upsert(fresh, in: context)
+                    }
                 }
                 YarnFieldSections(draft: $editor.draft, locations: locations)
             }

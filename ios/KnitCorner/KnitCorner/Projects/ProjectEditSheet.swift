@@ -19,6 +19,8 @@ struct ProjectEditSheet: View {
     @State private var isSaving = false
     @State private var errorMessage: String?
     @State private var isConfirmingDiscard = false
+    /// A new photo is saved right away, so closing the sheet should still refresh the project.
+    @State private var photoChanged = false
     private let original: ProjectDraft
 
     init(mode: Mode, onSaved: @escaping (String) -> Void = { _ in }) {
@@ -40,6 +42,12 @@ struct ProjectEditSheet: View {
             Form {
                 if let errorMessage {
                     Section { ErrorRow(message: errorMessage) }
+                }
+                if case .edit(let project) = mode {
+                    PhotoChangeSection(path: project.imageUrl, swatchHexes: project.heroHexes) { jpeg in
+                        try await auth.api.uploadProjectPhoto(jpeg, project: project.id)
+                        photoChanged = true
+                    }
                 }
                 Section {
                     TextField("Name", text: $draft.name, axis: .vertical)
@@ -87,7 +95,12 @@ struct ProjectEditSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", systemImage: "xmark") {
-                        if hasChanges { isConfirmingDiscard = true } else { dismiss() }
+                        if hasChanges {
+                            isConfirmingDiscard = true
+                        } else {
+                            if photoChanged, case .edit(let project) = mode { onSaved(project.id) }
+                            dismiss()
+                        }
                     }
                     .confirmationDialog("Discard your changes?", isPresented: $isConfirmingDiscard) {
                         Button("Discard Changes", role: .destructive) { dismiss() }

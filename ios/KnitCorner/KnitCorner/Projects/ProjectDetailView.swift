@@ -18,6 +18,8 @@ struct ProjectDetailView: View {
     @State private var isAddingYarn = false
     @State private var isConfirmingDelete = false
     @State private var isWorking = false
+    @State private var isCounting = false
+    @State private var isUsingUpYarn = false
 
     var body: some View {
         Group {
@@ -88,6 +90,23 @@ struct ProjectDetailView: View {
                 SectionHeader("Status")
             }
 
+            if project.status != .completed {
+                Section {
+                    Button {
+                        isCounting = true
+                    } label: {
+                        HStack {
+                            Label("Row Counter", systemImage: "number")
+                            Spacer()
+                            Text("Row \(project.rowCount ?? 0)")
+                                .monospacedDigit()
+                                .foregroundStyle(Color.primary.opacity(0.75))
+                        }
+                    }
+                    .accessibilityIdentifier("rowCounter")
+                }
+            }
+
             if project.recipient != nil || project.gift != nil || project.finished != nil {
                 Section {
                     if let recipient = project.recipient, !recipient.isEmpty {
@@ -141,6 +160,12 @@ struct ProjectDetailView: View {
                 Task { await reload() }
             }
         }
+        .fullScreenCover(isPresented: $isCounting) {
+            RowCounterView(project: project) { _ in Task { await reload() } }
+        }
+        .sheet(isPresented: $isUsingUpYarn) {
+            UseUpYarnSheet(projectID: project.id, yarns: yarns) { Task { await reload() } }
+        }
         .sheet(isPresented: $isAddingYarn) {
             StashYarnPicker(excluding: Set(project.yarnIds)) { ids in
                 Task { await addYarns(ids, to: project) }
@@ -160,6 +185,9 @@ struct ProjectDetailView: View {
                     .accessibilityAction(named: "Remove from project") {
                         Task { await removeYarn(yarn, from: project) }
                     }
+            }
+            if project.status == .completed && !yarns.isEmpty {
+                Button("Take Used Yarn Out of Stash…", systemImage: "basket") { isUsingUpYarn = true }
             }
             Button("Add Yarn from Stash", systemImage: "plus.circle") { isAddingYarn = true }
         } header: {
@@ -237,6 +265,10 @@ struct ProjectDetailView: View {
                         patch.set("finishedOn", .text(DayFormat.string(from: .now)))
                     }
                     try await auth.api.updateProject(id: project.id, patch)
+                }
+                // Just finished, with yarn on it: offer to take what was used out of the stash.
+                if status == .completed, actionError == nil, !(detail?.yarns.isEmpty ?? true) {
+                    isUsingUpYarn = true
                 }
             }
         }
