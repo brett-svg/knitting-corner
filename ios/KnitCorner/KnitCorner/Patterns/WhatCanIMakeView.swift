@@ -8,6 +8,10 @@ struct WhatCanIMakeView: View {
     var startingYarnID: String?
 
     @Environment(AuthModel.self) private var auth
+    @Environment(\.modelContext) private var context
+    /// False until the stash has been refreshed from the server this visit (the copy on the phone
+    /// may be empty if Stash and Home haven't loaded yet).
+    @State private var stashChecked = false
     @Query(sort: \StashYarn.totalYardage, order: .reverse) private var stash: [StashYarn]
     @State private var weight: YarnWeight?
     @State private var excluded: Set<String> = []
@@ -42,7 +46,9 @@ struct WhatCanIMakeView: View {
 
     var body: some View {
         List {
-            if weights.isEmpty {
+            if weights.isEmpty && !stashChecked {
+                HStack { ProgressView(); Text("Loading your stash…") }
+            } else if weights.isEmpty {
                 ContentUnavailableView("No Yarn Yet", systemImage: "basket",
                                        description: Text("Add yarn with a weight to your stash, then come back."))
             } else {
@@ -56,6 +62,11 @@ struct WhatCanIMakeView: View {
         .navigationTitle("What Can I Make?")
         .navigationBarTitleDisplayMode(.inline)
         .task { await loadLibrary() }
+        .task {
+            await StashStore().refresh(api: auth.api, context: context, auth: auth)
+            stashChecked = true
+            if weight == nil { weight = weights.first }
+        }
         .task(id: searchKey) { await loadRavelry() }
         .onAppear {
             if weight == nil {

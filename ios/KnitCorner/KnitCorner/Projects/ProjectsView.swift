@@ -3,6 +3,7 @@ import SwiftUI
 /// The Projects tab: everything on the needles, planned, paused and finished.
 struct ProjectsView: View {
     @Environment(AuthModel.self) private var auth
+    @Environment(RowCounting.self) private var counting
     @State private var store = ProjectStore()
     @State private var path: [String] = []
     @State private var isCreating = false
@@ -37,15 +38,15 @@ struct ProjectsView: View {
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 AccountToolbarItem()
             }
-            .refreshable { await store.refresh(auth: auth) }
-            .task { await store.refresh(auth: auth) }
+            .refreshable { await store.refresh(auth: auth, counting: counting) }
+            .task { await store.refresh(auth: auth, counting: counting) }
             .navigationDestination(for: String.self) { id in
                 ProjectDetailView(projectID: id, store: store)
             }
             .sheet(isPresented: $isCreating) {
                 ProjectEditSheet(mode: .create(ProjectDraft())) { id in
                     Task {
-                        await store.refresh(auth: auth)
+                        await store.refresh(auth: auth, counting: counting)
                         path.append(id)
                     }
                 }
@@ -121,4 +122,5 @@ struct ProjectRow: View {
 
 #Preview {
     ProjectsView().environment(AuthModel(tokens: InMemoryTokenStore()))
+        .environment(RowCounting(file: nil) { _, _ in })
 }

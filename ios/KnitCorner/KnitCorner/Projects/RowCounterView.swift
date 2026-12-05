@@ -8,21 +8,17 @@ struct RowCounterView: View {
     /// Called with the final count when the counter closes.
     let onClose: (Int) -> Void
 
-    @Environment(AuthModel.self) private var auth
+    @Environment(RowCounting.self) private var counting
     @Environment(\.dismiss) private var dismiss
-    @State private var rows: Int
-    @State private var saved: Int
-    @State private var saveTask: Task<Void, Never>?
     @State private var isConfirmingReset = false
-    @State private var saveError: String?
+    @State private var isOnLockScreen = false
 
     init(project: ProjectDTO, onClose: @escaping (Int) -> Void) {
         self.project = project
         self.onClose = onClose
-        let start = project.rowCount ?? 0
-        _rows = State(initialValue: start)
-        _saved = State(initialValue: start)
     }
+
+    private var rows: Int { counting.rows(for: project.id, server: project.rowCount) }
 
     /// The count is huge so it reads from across the room, and still grows with the reader's text size.
     @ScaledMetric(relativeTo: .largeTitle) private var numberSize: CGFloat = 120
@@ -38,8 +34,7 @@ struct RowCounterView: View {
 
                 // The big target: the whole middle of the screen counts a row.
                 Button {
-                    rows += 1
-                    scheduleSave()
+                    counting.add(1, to: project.id, server: project.rowCount)
                 } label: {
                     VStack(spacing: 8) {
                         Text(rows, format: .number)
@@ -51,6 +46,7 @@ struct RowCounterView: View {
                         Text("Tap to add a row")
                             .font(.headline)
                             .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                             .foregroundStyle(Color.primary.opacity(0.75))
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -63,8 +59,8 @@ struct RowCounterView: View {
                 .accessibilityValue(Text("Row \(rows)"))
                 .sensoryFeedback(.increase, trigger: rows)
 
-                if let saveError {
-                    ErrorRow(message: saveError).padding(.horizontal)
+                if counting.unsentAfterTrying.contains(project.id) {
+                    OfflineCountNote().padding(.horizontal)
                 }
 
                 // Side by side, or stacked when large text wouldn't fit across.
@@ -72,7 +68,7 @@ struct RowCounterView: View {
                     ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))
                 buttons {
                     Button {
-                        if rows > 0 { rows -= 1; scheduleSave() }
+                        counting.add(-1, to: project.id, server: project.rowCount)
                     } label: {
                         Label("One Row Back", systemImage: "minus")
                             .fixedSize(horizontal: false, vertical: true)
@@ -89,6 +85,25 @@ struct RowCounterView: View {
                 .buttonStyle(.bordered)
                 .tint(.primary)
                 .padding(.horizontal)
+
+                if LiveCounter.isAvailable {
+                    Button {
+                        if isOnLockScreen {
+                            LiveCounter.stop()
+                        } else {
+                            LiveCounter.start(projectID: project.id, name: project.name, rows: rows)
+                        }
+                        isOnLockScreen.toggle()
+                    } label: {
+                        Label(isOnLockScreen ? "Remove from Lock Screen" : "Count from the Lock Screen",
+                              systemImage: isOnLockScreen ? "lock.slash" : "lock.iphone")
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(minHeight: 44)
+                    }
+                    .tint(.primary)
+                    .accessibilityHint("Shows this counter on the Lock Screen and in the Dynamic Island, with a button to add rows.")
+                    .accessibilityIdentifier("lockScreenCounter")
+                }
             }
             .padding(.vertical)
             .animation(.snappy, value: rows)
@@ -100,51 +115,38 @@ struct RowCounterView: View {
                 }
             }
             .confirmationDialog("Reset the row counter to 0?", isPresented: $isConfirmingReset, titleVisibility: .visible) {
-                Button("Reset", role: .destructive) { rows = 0; scheduleSave() }
+                Button("Reset", role: .destructive) { counting.set(0, for: project.id) }
             }
         }
         .tint(Brand.accent)
         // Knitting takes both hands: don't let the screen lock mid-count.
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            // This is now the project Siri, the Action Button and Control Center count.
+            counting.select(project.id, name: project.name, server: project.rowCount)
+            isOnLockScreen = LiveCounter.isShowing(project.id)
+        }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
-            flush()
+            Task { await counting.sendPending() }
+            onClose(rows)
         }
-    }
-
-    /// Quick taps send one request, shortly after the last.
-    private func scheduleSave() {
-        saveTask?.cancel()
-        saveTask = Task {
-            try? await Task.sleep(for: .milliseconds(800))
-            guard !Task.isCancelled else { return }
-            await save()
-        }
-    }
-
-    private func save() async {
-        let value = rows
-        guard value != saved else { return }
-        do {
-            try await auth.api.setRowCount(value, forProject: project.id)
-            saved = value
-            saveError = nil
-        } catch {
-            saveError = String(localized: "Couldn't save the count. It'll try again on your next tap.")
-            auth.handle(error)
-        }
-    }
-
-    private func flush() {
-        saveTask?.cancel()
-        let api = auth.api, value = rows, id = project.id
-        if value != saved {
-            Task { try? await api.setRowCount(value, forProject: id) }
-        }
-        onClose(value)
     }
 
     private func close() {
         dismiss()
+    }
+}
+
+/// Shown under the counter when the count couldn't be sent: it's safe, and will go when it can.
+struct OfflineCountNote: View {
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "icloud.slash").accessibilityHidden(true)
+            Text("No connection. Your count is saved on this iPhone and will be sent when you're back online.")
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.footnote)
+        .foregroundStyle(Color.primary.opacity(0.8))
     }
 }

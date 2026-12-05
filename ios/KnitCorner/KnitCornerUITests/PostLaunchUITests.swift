@@ -18,6 +18,46 @@ final class PostLaunchUITests: XCTestCase {
         return app
     }
 
+    @MainActor
+    func testKnitFromPatternWithMarkerCounterAndNotes() throws {
+        let app = launch(tab: "Projects")
+        let project = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Featherweight Cardigan'")).firstMatch
+        XCTAssertTrue(project.waitForExistence(timeout: 10))
+        project.tap()
+        let knit = app.buttons["knitFromPattern"]
+        XCTAssertTrue(knit.waitForExistence(timeout: 10))
+        knit.tap()
+        let addRow = app.buttons["patternAddRow"]
+        XCTAssertTrue(addRow.waitForExistence(timeout: 10))
+        sleep(1)  // the PDF lays out
+        snapshot(app, "pattern-read")
+
+        // Marker: switch mode, tap a line.
+        app.segmentedControls["patternMode"].buttons.element(boundBy: 1).tap()
+        let pageArea = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+        pageArea.tap()
+        let next = app.buttons["Next Line"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5), "Marker wasn't placed")
+        addRow.tap()
+        snapshot(app, "pattern-marker")
+
+        // Notes: draw a stroke.
+        app.segmentedControls["patternMode"].buttons.element(boundBy: 2).tap()
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.55)))
+        sleep(1)
+        snapshot(app, "pattern-notes")
+
+        // Leave and come back: the marker is remembered.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(knit.waitForExistence(timeout: 5))
+        knit.tap()
+        XCTAssertTrue(app.buttons["Next Line"].waitForExistence(timeout: 10), "Marker wasn't remembered")
+        sleep(1)
+        snapshot(app, "pattern-reopened")
+        try app.auditAccessibility(skipping: .dynamicType)
+    }
+
     /// The new screens at the largest accessibility text size, for a look in the screenshots.
     @MainActor
     func testLargestTextSize() throws {
@@ -72,9 +112,42 @@ final class PostLaunchUITests: XCTestCase {
         XCTAssertEqual(add.value as? String, "Row 44")
         snapshot(app, "row-counter")
         try app.auditAccessibility()
+        // Put it on the Lock Screen / Dynamic Island, and look from the Home Screen.
+        let lockScreen = app.buttons["lockScreenCounter"]
+        if lockScreen.exists {
+            lockScreen.tap()
+            XCTAssertTrue(app.buttons["Remove from Lock Screen"].waitForExistence(timeout: 5))
+            XCUIDevice.shared.press(.home)
+            sleep(2)
+            let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            let shot = XCTAttachment(screenshot: springboard.screenshot())
+            shot.name = "dynamic-island"
+            shot.lifetime = .keepAlways
+            self.add(shot)
+            // Expanded (long press on the island), with its buttons.
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.025)).press(forDuration: 1.2)
+            sleep(1)
+            let expanded = XCTAttachment(screenshot: springboard.screenshot())
+            expanded.name = "dynamic-island-expanded"
+            expanded.lifetime = .keepAlways
+            self.add(expanded)
+            let islandAdd = springboard.buttons["Add a Row"]
+            if islandAdd.waitForExistence(timeout: 3) {
+                islandAdd.tap()
+                sleep(2)
+            }
+            app.activate()
+            XCTAssertTrue(app.buttons["Add a row"].waitForExistence(timeout: 5))
+            let after = XCTAttachment(screenshot: app.screenshot())
+            after.name = "after-island-tap"
+            after.lifetime = .keepAlways
+            self.add(after)
+            app.buttons["Remove from Lock Screen"].tap()
+        }
+        let finalCount = (add.value as? String) ?? "Row 44"
         app.buttons["Done"].tap()
         // Closing saves; the project screen shows the new count.
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Row 44'")).firstMatch
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", finalCount)).firstMatch
             .waitForExistence(timeout: 10))
     }
 

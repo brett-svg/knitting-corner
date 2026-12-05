@@ -6,6 +6,7 @@ struct HomeView: View {
     let user: User
 
     @Environment(AuthModel.self) private var auth
+    @Environment(RowCounting.self) private var counting
     @Environment(\.modelContext) private var context
     @State private var projects = ProjectStore()
     @State private var stash = StashStore()
@@ -57,7 +58,7 @@ struct HomeView: View {
             .sheet(isPresented: $isCreatingProject) {
                 ProjectEditSheet(mode: .create(ProjectDraft())) { id in
                     Task {
-                        await projects.refresh(auth: auth)
+                        await projects.refresh(auth: auth, counting: counting)
                         path.append(.project(id))
                     }
                 }
@@ -208,7 +209,7 @@ struct HomeView: View {
     // MARK: Loading
 
     private func load() async {
-        async let projectsLoad: Void = projects.refresh(auth: auth)
+        async let projectsLoad: Void = projects.refresh(auth: auth, counting: counting)
         // The stash refresh uses the SwiftData context, which stays on the main actor.
         await stash.refresh(api: auth.api, context: context, auth: auth)
         do {
@@ -253,5 +254,6 @@ private struct RecentYarnTile: View {
 #Preview {
     HomeView(user: User(id: "preview", email: "knitter@example.com"))
         .environment(AuthModel(tokens: InMemoryTokenStore()))
+        .environment(RowCounting(file: nil) { _, _ in })
         .modelContainer(for: StashYarn.self, inMemory: true)
 }

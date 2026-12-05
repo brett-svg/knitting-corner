@@ -29,9 +29,10 @@ final class ProjectStore {
 
     var active: [ProjectDTO] { projects.filter { $0.status == .active } }
 
-    func refresh(auth: AuthModel) async {
+    func refresh(auth: AuthModel, counting: RowCounting? = nil) async {
         do {
             projects = try await auth.api.projects()
+            counting?.merge(projects)
             isOffline = auth.api.lastReplyWasSaved
             errorMessage = nil
         } catch {

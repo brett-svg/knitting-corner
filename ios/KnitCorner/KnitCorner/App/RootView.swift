@@ -5,6 +5,8 @@ import SwiftUI
 struct RootView: View {
     @Environment(AuthModel.self) private var auth
     @Environment(\.modelContext) private var context
+    @Environment(RowCounting.self) private var counting
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         // A ZStack (not a Group) so `.task` attaches once to this container. On a Group it would
@@ -32,6 +34,10 @@ struct RootView: View {
             }
         }
         .task { await auth.restore() }
+        // Counts made with no signal go out when the app comes back.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, counting.hasUnsent { Task { await counting.sendPending() } }
+        }
         .onChange(of: auth.phase) { _, phase in
             // Nothing of the previous account stays on the phone after sign-out.
             if phase == .signedOut {
@@ -39,6 +45,9 @@ struct RootView: View {
                 ImageSession.shared.configuration.urlCache?.removeAllCachedResponses()
                 PatternPDFCache.removeAll()
                 OfflineResponses.shared.removeAll()
+                counting.reset()
+                LiveCounter.stop()
+                KnittingNotes.removeAll()
                 URLCache.shared.removeAllCachedResponses()
                 BinLabelsFile.remove()
             }

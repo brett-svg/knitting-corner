@@ -76,5 +76,15 @@ First app for its developer: explain non-obvious Apple concepts briefly when int
   `OfflineResponses` (last good GET replies on disk, wiped on sign-out); the lists show `OfflineNote`.
   UI tests: `PostLaunchUITests`. On iOS 27.2 the Dynamic Type audit flags random standard List rows,
   so list-heavy screens skip it and `testLargestTextSize` screenshots them at AX-XXXL instead.
+- Row counting: everything goes through `RowCounting` (saved on the phone first, queued offline, retried on
+  foreground). It's registered with `AppDependencyManager` in `KnitCornerApp.init` for the intents in
+  `Shared/CountingIntents.swift` (Siri phrases in `CountingShortcuts`). Those are `LiveActivityIntent`s, so they
+  run in the app even from the `PurlfolioWidgetsExtension` target (Live Activity + Control Center button);
+  `Shared/` compiles into both, and `WIDGET_EXTENSION` compiles out the app-only parts. No App Group: the
+  extension only draws what `LiveCounter` sends it.
+- Knit from Pattern (`KnitFromPatternView`): PDF + PencilKit notes per page (`AnnotatedPDFView`, PDFKit page
+  overlays) + row marker; stored locally by `KnittingNotes`, wiped on sign-out.
+- `.borderedProminent` keeps its label to one line, which the audit reports as "Text clipped" at large sizes.
+  For big primary buttons, draw a capsule (`.buttonStyle(.plain)` + background) with wrapping text.
 - Text in grids or custom list rows: add `.fixedSize(horizontal: false, vertical: true)` if the audit reports "Text clipped".
   Prefer an `HStack` icon+text over `Label` in tight rows.

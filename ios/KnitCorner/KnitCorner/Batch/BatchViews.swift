@@ -15,6 +15,8 @@ struct BatchListView: View {
     @State private var errorMessage: String?
     @State private var opened: BatchRoute?
     @State private var isCreating = false
+    @State private var bins: [StorageLocationDTO] = []
+    @State private var isChoosingBin = false
 
     var body: some View {
         List {
@@ -22,7 +24,8 @@ struct BatchListView: View {
                 Text("Snap every skein, one after another, with no typing. Labels are read while you keep going; review them at the end and add them all at once.")
                     .fixedSize(horizontal: false, vertical: true)
                 Button {
-                    Task { await create() }
+                    // With bins, ask where this haul is going; without, just start.
+                    if bins.isEmpty { Task { await create(bin: nil) } } else { isChoosingBin = true }
                 } label: {
                     HStack {
                         Label("New Batch", systemImage: "plus.circle.fill")
@@ -61,11 +64,20 @@ struct BatchListView: View {
         .navigationDestination(item: $opened) { BatchSessionView(batchID: $0.id) }
         .task { await load() }
         .refreshable { await load() }
+        .confirmationDialog("Where is this yarn going?", isPresented: $isChoosingBin, titleVisibility: .visible) {
+            ForEach(bins) { bin in
+                Button(bin.name) { Task { await create(bin: bin.id) } }
+            }
+            Button("Decide for Each Skein") { Task { await create(bin: nil) } }
+        } message: {
+            Text("Every skein you snap goes in this bin. You can still change one when you check it.")
+        }
     }
 
     private func load() async {
         do {
             batches = try await auth.api.batches()
+            bins = ((try? await auth.api.bins()) ?? []).map { StorageLocationDTO(id: $0.id, name: $0.name) }
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
@@ -73,11 +85,11 @@ struct BatchListView: View {
         }
     }
 
-    private func create() async {
+    private func create(bin: String?) async {
         isCreating = true
         defer { isCreating = false }
         do {
-            let id = try await auth.api.createBatch(defaultBin: nil)
+            let id = try await auth.api.createBatch(defaultBin: bin)
             await load()
             opened = BatchRoute(id: id)
         } catch {
@@ -103,6 +115,7 @@ struct BatchSessionView: View {
     @State private var editing: BatchItemDTO?
     @State private var isCommitting = false
     @State private var result: BatchCommitResult?
+    @State private var bins: [StorageLocationDTO] = []
 
     private var active: [BatchItemDTO] { items.filter { $0.status != .discarded } }
     private var ready: [BatchItemDTO] { items.filter { $0.status == .extracted } }
@@ -126,6 +139,7 @@ struct BatchSessionView: View {
         }
         // Refresh while labels are being read.
         .task(id: batchID) {
+            bins = ((try? await auth.api.bins()) ?? []).map { StorageLocationDTO(id: $0.id, name: $0.name) }
             await load()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(isReadingAny ? 2.5 : 8))
@@ -146,7 +160,7 @@ struct BatchSessionView: View {
             }
         }
         .sheet(item: $editing) { item in
-            BatchItemSheet(batchID: batchID, item: item) { Task { await load() } }
+            BatchItemSheet(batchID: batchID, item: item, bins: bins) { Task { await load() } }
         }
         .alert("Added to Your Stash", isPresented: Binding(get: { result != nil }, set: { if !$0 { result = nil } })) {
             Button("OK") {}
@@ -400,6 +414,7 @@ private struct BatchItemRow: View {
 private struct BatchItemSheet: View {
     let batchID: String
     let item: BatchItemDTO
+    let bins: [StorageLocationDTO]
     let onDone: () -> Void
 
     @Environment(AuthModel.self) private var auth
@@ -409,9 +424,10 @@ private struct BatchItemSheet: View {
     @State private var isSaving = false
     @State private var errorMessage: String?
 
-    init(batchID: String, item: BatchItemDTO, onDone: @escaping () -> Void) {
+    init(batchID: String, item: BatchItemDTO, bins: [StorageLocationDTO], onDone: @escaping () -> Void) {
         self.batchID = batchID
         self.item = item
+        self.bins = bins
         self.onDone = onDone
         var d = item.label.map(LabelDraft.init) ?? LabelDraft()
         d.skeins = item.skeins
@@ -441,7 +457,7 @@ private struct BatchItemSheet: View {
                         Text("Off: save it as a separate yarn.").footerStyle()
                     }
                 }
-                YarnFieldSections(draft: $draft, locations: [])
+                YarnFieldSections(draft: $draft, locations: bins)
                 if item.status == .failed {
                     Section {
                         Button("Try Reading Again", systemImage: "arrow.clockwise") { Task { await save(status: nil, retry: true) } }
@@ -475,7 +491,8 @@ private struct BatchItemSheet: View {
         isSaving = true
         defer { isSaving = false }
         do {
-            var change = BatchItemUpdate(label: draft.label, skeins: draft.skeins, status: status)
+            var change = BatchItemUpdate(label: draft.label, skeins: draft.skeins, status: status,
+                                         locationId: draft.locationID)
             if item.match != nil { change.mergeIntoMatch = merge }
             if retry { change = BatchItemUpdate(retry: true) }
             try await auth.api.updateBatchItem(item.id, in: batchID, change)

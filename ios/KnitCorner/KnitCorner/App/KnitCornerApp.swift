@@ -1,3 +1,4 @@
+import AppIntents
 import os
 import SwiftData
 import SwiftUI
@@ -5,6 +6,8 @@ import SwiftUI
 @main
 struct KnitCornerApp: App {
     @State private var auth: AuthModel
+    /// Row counts, shared by the counter screen and Siri/Control Center/Lock Screen (see RowCounting).
+    @State private var counting: RowCounting
     /// The on-device database (SwiftData) holding the offline copy of the stash.
     private let modelContainer: ModelContainer
     private var labelReader: any LabelReader = OnDeviceLabelReader()
@@ -12,21 +15,42 @@ struct KnitCornerApp: App {
 
     init() {
         let tokens = KeychainTokenStore()
+        var auth: AuthModel
+        var countsFile: URL? = RowCounting.defaultFile
         #if DEBUG
-        // UI tests pass these launch arguments to start in a known state.
-        if CommandLine.arguments.contains("-uiTestSignedIn") {
-            _auth = State(initialValue: UITestSupport.signedInAuthModel())
-            modelContainer = Self.makeContainer(inMemory: true)
-            labelReader = UITestSupport.FakeLabelReader()
-            usesSampleLabelPhoto = true
-            return
-        }
         if CommandLine.arguments.contains("-resetSession") {
             try? tokens.delete()
         }
-        #endif
-        _auth = State(initialValue: AuthModel(tokens: tokens))
+        // UI tests pass these launch arguments to start in a known state.
+        if CommandLine.arguments.contains("-uiTestSignedIn") {
+            auth = UITestSupport.signedInAuthModel()
+            countsFile = nil
+            KnittingNotes.removeAll()
+            modelContainer = Self.makeContainer(inMemory: true)
+            labelReader = UITestSupport.FakeLabelReader()
+            usesSampleLabelPhoto = true
+        } else {
+            auth = AuthModel(tokens: tokens)
+            modelContainer = Self.makeContainer(inMemory: false)
+        }
+        #else
+        auth = AuthModel(tokens: tokens)
         modelContainer = Self.makeContainer(inMemory: false)
+        #endif
+        let counting = RowCounting(file: countsFile) { [auth] rows, projectID in
+            do {
+                try await auth.api.setRowCount(rows, forProject: projectID)
+            } catch {
+                auth.handle(error)  // a 401 signs out
+                throw error
+            }
+        }
+        // Keep the Lock Screen counter in step with every count, however it was made.
+        counting.onChange = { projectID, rows in LiveCounter.update(projectID: projectID, rows: rows) }
+        _auth = State(initialValue: auth)
+        _counting = State(initialValue: counting)
+        // Siri and Control Center can launch the app with no screen: register before anything runs.
+        AppDependencyManager.shared.add(dependency: counting)
     }
 
     private static func makeContainer(inMemory: Bool) -> ModelContainer {
@@ -60,6 +84,7 @@ struct KnitCornerApp: App {
             } else {
                 RootView()
                     .environment(auth)
+                    .environment(counting)
                     .modelContainer(modelContainer)
                     .environment(\.labelReader, labelReader)
                     .environment(\.usesSampleLabelPhoto, usesSampleLabelPhoto)

@@ -51,5 +51,6 @@ struct MainTabView: View {
 #Preview {
     MainTabView(user: User(id: "preview", email: "knitter@example.com"))
         .environment(AuthModel(tokens: InMemoryTokenStore()))
+        .environment(RowCounting(file: nil) { _, _ in })
         .modelContainer(for: StashYarn.self, inMemory: true)
 }

@@ -8,6 +8,7 @@ struct ProjectDetailView: View {
     let store: ProjectStore
 
     @Environment(AuthModel.self) private var auth
+    @Environment(RowCounting.self) private var counting
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @State private var detail: ProjectDetailResponse?
@@ -20,6 +21,8 @@ struct ProjectDetailView: View {
     @State private var isWorking = false
     @State private var isCounting = false
     @State private var isUsingUpYarn = false
+    /// The project's photo, fetched once for the share card.
+    @State private var sharePhoto: Data?
 
     var body: some View {
         Group {
@@ -92,13 +95,21 @@ struct ProjectDetailView: View {
 
             if project.status != .completed {
                 Section {
+                    if let patternID = project.patternId {
+                        NavigationLink {
+                            KnitFromPatternView(project: project, patternID: patternID)
+                        } label: {
+                            Label("Knit from Pattern", systemImage: "doc.text.magnifyingglass")
+                        }
+                        .accessibilityIdentifier("knitFromPattern")
+                    }
                     Button {
                         isCounting = true
                     } label: {
                         HStack {
                             Label("Row Counter", systemImage: "number")
                             Spacer()
-                            Text("Row \(project.rowCount ?? 0)")
+                            Text("Row \(counting.rows(for: project.id, server: project.rowCount))")
                                 .monospacedDigit()
                                 .foregroundStyle(Color.primary.opacity(0.75))
                         }
@@ -135,7 +146,19 @@ struct ProjectDetailView: View {
         }
         .navigationTitle(project.name)
         .disabled(isWorking)
+        .task(id: project.imageUrl) {
+            if let path = project.imageUrl { sharePhoto = try? await auth.api.downloadData(path: path) }
+        }
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                ShareLink(item: SharedProjectImage(project: project, yarnNames: yarns.map(\.name.headline),
+                                                   photoData: sharePhoto),
+                          preview: SharePreview(project.name, image: Image(systemName: "photo"))) {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                }
+                .tint(.primary)
+                .accessibilityIdentifier("shareProject")
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 // Label color, like the More button: the accent purple on the glass bar falls
                 // under 4.5:1 contrast, filled or not.
@@ -233,7 +256,7 @@ struct ProjectDetailView: View {
     private func reload() async {
         await load()
         if let project = detail?.project { store.replace(project) }
-        await store.refresh(auth: auth)
+        await store.refresh(auth: auth, counting: counting)
         // Status and yarn changes flip yarns' "reserved" flags on the server.
         await StashStore().refresh(api: auth.api, context: context, auth: auth)
     }
