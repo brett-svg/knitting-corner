@@ -2,10 +2,12 @@
 
     build/asc-venv/bin/python scripts/asc.py all          # listing, age rating, price, screenshots, review info
     build/asc-venv/bin/python scripts/asc.py attach-build # after the uploaded build finishes processing
+    build/asc-venv/bin/python scripts/asc.py whats-new    # an update's "What's New" text (not for 1.0)
+    build/asc-venv/bin/python scripts/asc.py submit       # submit the version for App Review
     build/asc-venv/bin/python scripts/asc.py status
 
 Reads appstore/metadata.json. The API key lives in ~/.appstoreconnect/private_keys (see asc_auth.py).
-Never submits for review: that last click stays with a person.
+`submit` sends the version to Apple: run it only when the person has said to.
 Apple doesn't expose creating the app or the App Privacy answers in the API; those are done on the website.
 """
 import hashlib, json, pathlib, sys, re
@@ -78,7 +80,7 @@ def listing(app):
     version = editable_version(app)
     api("PATCH", f"/v1/appStoreVersions/{version['id']}", json={"data": {
         "type": "appStoreVersions", "id": version["id"],
-        "attributes": {"copyright": META["copyright"], "releaseType": "AFTER_APPROVAL"}}})
+        "attributes": {"copyright": META["copyright"], "releaseType": META.get("releaseType", "AFTER_APPROVAL")}}})
     vlocs = api("GET", f"/v1/appStoreVersions/{version['id']}/appStoreVersionLocalizations")["data"]
     vloc = one(vlocs, locale=META["locale"]) or vlocs[0]
     api("PATCH", f"/v1/appStoreVersionLocalizations/{vloc['id']}", json={"data": {
@@ -276,6 +278,39 @@ def attach_build(app):
     return f"build {build['attributes']['version']} attached"
 
 
+def whats_new(app):
+    version = editable_version(app)
+    vlocs = api("GET", f"/v1/appStoreVersions/{version['id']}/appStoreVersionLocalizations")["data"]
+    vloc = one(vlocs, locale=META["locale"]) or vlocs[0]
+    api("PATCH", f"/v1/appStoreVersionLocalizations/{vloc['id']}", json={"data": {
+        "type": "appStoreVersionLocalizations", "id": vloc["id"],
+        "attributes": {"whatsNew": META["whatsNew"]}}})
+    return f"{len(META['whatsNew'])} characters"
+
+
+def submit(app):
+    version = editable_version(app)
+    if version["attributes"].get("appStoreState") not in (None, "PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED"):
+        return f"already {version['attributes'].get('appStoreState')}"
+    # Reuse a submission that's open but not sent, or start one.
+    open_subs = api("GET", "/v1/reviewSubmissions", params={
+        "filter[app]": app, "filter[state]": "READY_FOR_REVIEW,WAITING_FOR_REVIEW", "filter[platform]": "IOS"})["data"]
+    if open_subs and open_subs[0]["attributes"]["state"] == "WAITING_FOR_REVIEW":
+        return "already waiting for review"
+    sub_id = open_subs[0]["id"] if open_subs else api("POST", "/v1/reviewSubmissions", json={"data": {
+        "type": "reviewSubmissions", "attributes": {"platform": "IOS"},
+        "relationships": {"app": {"data": {"type": "apps", "id": app}}}}})["data"]["id"]
+    items = api("GET", f"/v1/reviewSubmissions/{sub_id}/items")["data"]
+    if not items:
+        api("POST", "/v1/reviewSubmissionItems", json={"data": {
+            "type": "reviewSubmissionItems",
+            "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub_id}},
+                              "appStoreVersion": {"data": {"type": "appStoreVersions", "id": version["id"]}}}}})
+    api("PATCH", f"/v1/reviewSubmissions/{sub_id}", json={"data": {
+        "type": "reviewSubmissions", "id": sub_id, "attributes": {"submitted": True}}})
+    return f"version {version['attributes']['versionString']} submitted for review"
+
+
 def status(app):
     version = editable_version(app)
     builds = api("GET", "/v1/builds", params={"filter[app]": app, "sort": "-uploadedDate", "limit": 3})["data"]
@@ -295,6 +330,10 @@ if __name__ == "__main__":
     elif command == "attach-recording":
         path = pathlib.Path(sys.argv[2]).expanduser()
         sys.exit(0 if step("Review attachment", lambda: review_attachment(app, path)) else 1)
+    elif command == "whats-new":
+        sys.exit(0 if step("What's New", lambda: whats_new(app)) else 1)
+    elif command == "submit":
+        sys.exit(0 if step("Submit for review", lambda: submit(app)) else 1)
     elif command == "attach-build":
         sys.exit(0 if step("Build", lambda: attach_build(app)) else 1)
     else:

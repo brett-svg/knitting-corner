@@ -1,6 +1,8 @@
 {
   "bundleId": "com.brettmeadors.KnitCorner",
-  "version": "1.0",
+  "version": "1.1",
+  "whatsNew": "• Count rows from your Lock Screen, Dynamic Island, Control Center, or with Siri (\"Add a row in Purlfolio\")\n• Knit from Pattern: your pattern PDF with the row counter, a row marker, and notes you write with your finger or Apple Pencil\n• Your row count is saved even without a signal\n• Count a Batch, What Can I Make?, Move to Bin, and project photos\n• Share a finished project as a picture",
+  "releaseType": "AFTER_APPROVAL",
   "locale": "en-US",
   "name": "Purlfolio",
   "subtitle": "Yarn stash, patterns, projects",
