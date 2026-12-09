@@ -6,6 +6,7 @@ export { UserFacingError };
 import { getUser, isAdmin, type SessionUser } from "@/lib/auth";
 import { and, eq } from "drizzle-orm";
 import { db, hasDb, schema } from "@/lib/db";
+import { alertServerError, routeFromStack } from "@/lib/alerts";
 
 export const notConfigured = () =>
   NextResponse.json({ error: "Database not configured" }, { status: 400 });
@@ -22,6 +23,8 @@ export function serverError(err: unknown) {
     return NextResponse.json({ error: err.message }, { status: err.status });
   }
   console.error("[api]", err);
+  // Not awaited: the person gets their reply now; the alert goes out on its own.
+  void alertServerError(routeFromStack(err) ?? "an API route", err);
   return NextResponse.json({ error: "Something went wrong. Try again." }, { status: 500 });
 }
 

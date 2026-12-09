@@ -1,3 +1,4 @@
+import PDFKit
 import SwiftUI
 import UIKit
 
@@ -14,7 +15,9 @@ struct KnitFromPatternView: View {
     @State private var mode = PatternMode.read
     @State private var marker: KnittingNotes.Marker?
 
-    private var notes: KnittingNotes { KnittingNotes(projectID: project.id) }
+    private var notes: KnittingNotes { KnittingNotes(projectID: project.id, patternID: patternID) }
+    /// The PDF's pages, so the marker can't run past the last one.
+    @State private var pageCount = 1
     private var rows: Int { counting.rows(for: project.id, server: project.rowCount) }
 
     var body: some View {
@@ -176,17 +179,26 @@ struct KnitFromPatternView: View {
     private func moveMarker(by lines: Int) {
         guard var next = marker else { return }
         next.y += Double(lines) * 0.022
-        if next.y > 0.98 { next.page += 1; next.y = 0.08 }
+        if next.y > 0.98 {
+            guard next.page + 1 < pageCount else { return }  // the end of the pattern
+            next.page += 1
+            next.y = 0.08
+        }
         if next.y < 0.03, next.page > 0 { next.page -= 1; next.y = 0.95 }
         next.y = min(0.98, max(0.03, next.y))
         marker = next
         notes.save(next)
     }
 
+    private func open(_ url: URL) {
+        pageCount = max(1, PDFDocument(url: url)?.pageCount ?? 1)
+        fileURL = url
+    }
+
     private func load() async {
         problem = nil
         if let cached = PatternPDFCache.cached(patternID: patternID) {
-            fileURL = cached
+            open(cached)
             return
         }
         do {
@@ -196,7 +208,7 @@ struct KnitFromPatternView: View {
                 return
             }
             let data = try await auth.api.downloadData(path: path)
-            fileURL = try PatternPDFCache.store(data, patternID: patternID)
+            open(try PatternPDFCache.store(data, patternID: patternID))
         } catch {
             problem = error.localizedDescription
             auth.handle(error)

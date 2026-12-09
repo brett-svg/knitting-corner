@@ -76,6 +76,8 @@ struct AnnotatedPDFView: UIViewRepresentable {
         func pdfView(_ view: PDFView, overlayViewFor page: PDFPage) -> UIView? {
             guard let index = view.document?.index(for: page) else { return nil }
             let overlay = overlays[index] ?? PageOverlay(page: index, drawing: notes.drawing(page: index))
+            // Saved after every stroke: if iOS closes the app in the background, nothing is lost.
+            overlay.onDrawingChanged = { [notes] page, drawing in notes.save(drawing, page: page) }
             overlay.onTap = { [weak self] page, y in self?.placeMarker(page: page, y: y) }
             overlays[index] = overlay
             overlay.apply(mode: mode, marker: marker, toolPicker: toolPicker)
@@ -117,10 +119,11 @@ struct AnnotatedPDFView: UIViewRepresentable {
 }
 
 /// One page's layer: the notes canvas, the row marker, and a tap target for placing the marker.
-final class PageOverlay: UIView {
+final class PageOverlay: UIView, PKCanvasViewDelegate {
     let page: Int
     let canvas = PKCanvasView()
     var onTap: (Int, Double) -> Void = { _, _ in }
+    var onDrawingChanged: (Int, PKDrawing) -> Void = { _, _ in }
     private let band = UIView()
     private let line = UIView()
     private var markerY: Double?
@@ -133,6 +136,7 @@ final class PageOverlay: UIView {
         canvas.isOpaque = false
         canvas.drawingPolicy = .anyInput  // finger or Pencil
         if let drawing { canvas.drawing = drawing }
+        canvas.delegate = self  // set after loading, so the saved drawing isn't written straight back
         addSubview(canvas)
 
         // A highlighter band over the current line, with a firm edge under it.
@@ -175,6 +179,10 @@ final class PageOverlay: UIView {
         let height = max(18, bounds.height * 0.022)
         band.frame = CGRect(x: 0, y: bounds.height * markerY - height, width: bounds.width, height: height)
         line.frame = CGRect(x: 0, y: height - 2, width: bounds.width, height: 2)
+    }
+
+    func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
+        onDrawingChanged(page, canvasView.drawing)
     }
 
     @objc private func tapped(_ gesture: UITapGestureRecognizer) {

@@ -89,7 +89,9 @@ struct AddRowIntent: LiveActivityIntent {
         #else
         let id = try projectID()
         let rows = counting.add(1, to: id)
-        await counting.sendPending()
+        // Siri and the Lock Screen allow only a short time; the count is already saved on the
+        // phone, so don't wait long for the network (it goes later if this doesn't finish).
+        await counting.sendPending(within: .seconds(4))
         return .result(value: rows, dialog: "Row \(rows)")
         #endif
     }
@@ -130,13 +132,15 @@ struct TakeBackRowIntent: LiveActivityIntent {
             id = current.id
         }
         let rows = counting.add(-1, to: id)
-        await counting.sendPending()
+        await counting.sendPending(within: .seconds(4))
         return .result(value: rows, dialog: "Back to row \(rows)")
         #endif
     }
 }
 
-/// "What row am I on?"
+#if !WIDGET_EXTENSION
+/// "What row am I on?" App only: it isn't a Live Activity intent, so a copy in the widget
+/// extension could be the one the system runs, and there it can't read the count.
 struct CurrentRowIntent: AppIntent {
     static let title: LocalizedStringResource = "Current Row"
     static let description = IntentDescription("Tells you which row you're on.")
@@ -164,6 +168,8 @@ struct CurrentRowIntent: AppIntent {
         #endif
     }
 }
+
+#endif
 
 /// The Lock Screen counter's close button.
 nonisolated struct StopCountingOnLockScreenIntent: LiveActivityIntent {

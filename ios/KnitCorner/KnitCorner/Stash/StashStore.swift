@@ -25,6 +25,10 @@ final class StashStore {
         struct Moved: Decodable { let ok: Bool; let moved: Int }
         do {
             let _: Moved = try await auth.api.send("POST", "api/yarns/move", body: Body(ids: Array(ids), locationId: binID))
+            // A refresh already under way has the old bins: make it stand down, wait for it,
+            // then load the moved yarn.
+            StashSync.noteLocalChange()
+            while isRefreshing { try? await Task.sleep(for: .milliseconds(100)) }
             await refresh(api: auth.api, context: context, auth: auth)
             return true
         } catch {

@@ -136,6 +136,7 @@ function rowToProject(p: ProjectWithRels): Project {
     patternName: p.pattern?.name ?? null,
     patternYardage: p.pattern?.requiredYardage ?? null,
     rowCount: p.rowCount ?? 0,
+    yarnUsed: Boolean(p.yarnUsedAt),
     notes: p.notes,
     imageUrl: fileUrl(p.imageKey),
   };

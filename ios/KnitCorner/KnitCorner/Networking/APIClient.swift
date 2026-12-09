@@ -191,6 +191,8 @@ final class APIClient {
         do {
             (data, http) = try await exchange(method, path, body: body)
         } catch APIError.network(let code) {
+            // A cancelled request (the screen went away) isn't "offline": don't show saved data.
+            if code == .cancelled || Task.isCancelled { throw CancellationError() }
             // No signal: fall back to the last reply saved on the phone, if there is one.
             if let keeps, let saved = keeps.saved(for: path),
                let reply = try? JSONDecoder().decode(Response.self, from: saved) {

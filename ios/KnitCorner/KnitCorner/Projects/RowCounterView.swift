@@ -12,6 +12,7 @@ struct RowCounterView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var isConfirmingReset = false
     @State private var isOnLockScreen = false
+    @Environment(\.scenePhase) private var scenePhase
 
     init(project: ProjectDTO, onClose: @escaping (Int) -> Void) {
         self.project = project
@@ -90,10 +91,12 @@ struct RowCounterView: View {
                     Button {
                         if isOnLockScreen {
                             LiveCounter.stop()
+                            isOnLockScreen = false
                         } else {
-                            LiveCounter.start(projectID: project.id, name: project.name, rows: rows)
+                            Task {
+                                isOnLockScreen = await LiveCounter.start(projectID: project.id, name: project.name, rows: rows)
+                            }
                         }
-                        isOnLockScreen.toggle()
                     } label: {
                         Label(isOnLockScreen ? "Remove from Lock Screen" : "Count from the Lock Screen",
                               systemImage: isOnLockScreen ? "lock.slash" : "lock.iphone")
@@ -125,6 +128,10 @@ struct RowCounterView: View {
             // This is now the project Siri, the Action Button and Control Center count.
             counting.select(project.id, name: project.name, server: project.rowCount)
             isOnLockScreen = LiveCounter.isShowing(project.id)
+        }
+        // It may have been closed from the Lock Screen meanwhile.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { isOnLockScreen = LiveCounter.isShowing(project.id) }
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false

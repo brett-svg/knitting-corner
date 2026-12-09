@@ -38,10 +38,12 @@ struct KnitCornerApp: App {
         modelContainer = Self.makeContainer(inMemory: false)
         #endif
         let counting = RowCounting(file: countsFile) { [auth] rows, projectID in
+            // Not signed in (yet): keep the count on the phone; it goes once there's a session.
+            guard auth.api.token != nil else { throw RowCounting.NotSignedIn() }
             do {
                 try await auth.api.setRowCount(rows, forProject: projectID)
             } catch {
-                auth.handle(error)  // a 401 signs out
+                auth.handle(error)  // a 401 on a signed-in session signs out
                 throw error
             }
         }

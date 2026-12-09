@@ -8,6 +8,7 @@ struct PhotoChangeSection: View {
     let swatchHexes: [String]
     let upload: (Data) async throws -> Void
 
+    @Environment(AuthModel.self) private var auth
     @State private var isShowingCamera = false
     @State private var isShowingLibrary = false
     @State private var libraryItem: PhotosPickerItem?
@@ -76,6 +77,7 @@ struct PhotoChangeSection: View {
         } catch {
             preview = nil
             errorMessage = error.localizedDescription
+            auth.handle(error)
         }
     }
 }

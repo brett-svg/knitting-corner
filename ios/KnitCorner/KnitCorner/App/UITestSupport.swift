@@ -7,8 +7,10 @@ import SwiftUI
 /// Compiled into debug builds only.
 enum UITestSupport {
     static func signedInAuthModel() -> AuthModel {
-        let api = APIClient(baseURL: URL(string: "https://ui-test.invalid")!, transport: fakeServer)
-        return AuthModel(api: api, tokens: InMemoryTokenStore(token: "ui-test-token"))
+        // Its own offline cache and saved-account storage: sample data never mixes with a real account's.
+        let api = APIClient(baseURL: URL(string: "https://ui-test.invalid")!, transport: fakeServer, offline: nil)
+        let lastUser = LastUserStore(defaults: UserDefaults(suiteName: "sample-data") ?? .standard)
+        return AuthModel(api: api, tokens: InMemoryTokenStore(token: "ui-test-token"), lastUser: lastUser)
     }
 
     /// Canned replies keyed by path, shaped like the real backend's.

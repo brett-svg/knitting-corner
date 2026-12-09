@@ -218,8 +218,9 @@ export type Project = {
   // Added for the iOS app.
   patternId?: string | null;
   patternName?: string | null;
-  patternYardage?: number | null;
-  rowCount?: number; // the pattern's required yards, for "enough yarn?" checks
+  patternYardage?: number | null; // the pattern's required yards, for "enough yarn?" checks
+  rowCount?: number;
+  yarnUsed?: boolean; // the used yarn was already taken out of the stash
   notes?: string | null;
   imageUrl?: string | null;
 };

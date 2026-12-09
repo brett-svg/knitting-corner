@@ -56,6 +56,8 @@ nonisolated struct ProjectDTO: Codable, Equatable, Sendable, Identifiable {
     var imageUrl: String?
     /// The row counter (absent from older servers).
     var rowCount: Int?
+    /// The used yarn was already taken out of the stash (it can only happen once).
+    var yarnUsed: Bool?
 
     /// Gradient colors for the hero (empty when the hero is a photo).
     var heroHexes: [String] { Swatch.hexes(fromCSS: hero) }

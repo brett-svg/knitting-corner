@@ -152,6 +152,9 @@ struct StashView: View {
         do {
             let id = try await store.addBin(named: name, auth: auth)
             await move(to: id)
+            // If the move failed, the new bin still exists: load it, so trying again picks it
+            // instead of making a second one.
+            if isSelecting { await store.refresh(api: auth.api, context: context, auth: auth) }
         } catch {
             store.report(error)
             auth.handle(error)

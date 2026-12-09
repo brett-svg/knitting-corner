@@ -21,6 +21,7 @@ struct ProjectEditSheet: View {
     @State private var isConfirmingDiscard = false
     /// A new photo is saved right away, so closing the sheet should still refresh the project.
     @State private var photoChanged = false
+    @State private var didSave = false
     private let original: ProjectDraft
 
     init(mode: Mode, onSaved: @escaping (String) -> Void = { _ in }) {
@@ -98,7 +99,6 @@ struct ProjectEditSheet: View {
                         if hasChanges {
                             isConfirmingDiscard = true
                         } else {
-                            if photoChanged, case .edit(let project) = mode { onSaved(project.id) }
                             dismiss()
                         }
                     }
@@ -122,6 +122,11 @@ struct ProjectEditSheet: View {
         }
         .tint(Brand.accent)
         .interactiveDismissDisabled(hasChanges)
+        // A new photo is saved the moment it's picked, so however the sheet closes (Cancel,
+        // Discard, a swipe), the project screen must reload to show it.
+        .onDisappear {
+            if photoChanged, !didSave, case .edit(let project) = mode { onSaved(project.id) }
+        }
     }
 
     private func loadPatterns() async {
@@ -142,10 +147,12 @@ struct ProjectEditSheet: View {
             switch mode {
             case .create:
                 let id = try await auth.api.createProject(draft.newProject)
+                didSave = true
                 onSaved(id)
             case .edit(let project):
                 let patch = draft.patch(from: original)
                 if !patch.isEmpty { try await auth.api.updateProject(id: project.id, patch) }
+                didSave = true
                 onSaved(project.id)
             }
             dismiss()

@@ -324,17 +324,19 @@ export async function commitSession(
   const s = await ownedSession(userId, id);
   if (!s) throw new Error("Session not found");
 
-  const items = await db()
-    .select()
-    .from(scanItems)
-    .where(and(eq(scanItems.sessionId, id), eq(scanItems.status, "accepted")))
-    .orderBy(asc(scanItems.seq));
-
   let inserted = 0;
   let merged = 0;
   let skipped = 0;
 
   await db().transaction(async (tx) => {
+    // Lock the session first, then read what's accepted: a second commit (a double tap, or the
+    // website at the same moment) waits here and then finds those items already committed.
+    await tx.select({ id: scanSessions.id }).from(scanSessions).where(eq(scanSessions.id, id)).for("update");
+    const items = await tx
+      .select()
+      .from(scanItems)
+      .where(and(eq(scanItems.sessionId, id), eq(scanItems.status, "accepted")))
+      .orderBy(asc(scanItems.seq));
     for (const it of items) {
       const label = it.label ? roundLabel(it.label) : null;
       if (!label) {

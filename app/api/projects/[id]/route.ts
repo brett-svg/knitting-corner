@@ -4,6 +4,8 @@ import { db, schema } from "@/lib/db";
 import { notFound, requireUser, serverError } from "@/lib/api";
 import { getProject, getYarns } from "@/lib/data";
 import { syncReserved, yarnIdsFor } from "@/lib/reservations";
+import { isId } from "@/lib/ids";
+import { deleteObject } from "@/lib/storage";
 
 export const runtime = "nodejs";
 
@@ -14,6 +16,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const { user, fail } = await requireUser();
   if (fail) return fail;
   const { id } = await params;
+  if (!isId(id)) return notFound();
   const body = await req.json().catch(() => ({}));
   const update: Partial<typeof projects.$inferInsert> = { updatedAt: new Date() };
   if (typeof body.name === "string") {
@@ -80,19 +83,23 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const { user, fail } = await requireUser();
   if (fail) return fail;
   const { id } = await params;
+  if (!isId(id)) return notFound();
   try {
     const found = await db().transaction(async (tx) => {
       const owned = await tx.query.projects.findFirst({
-        columns: { id: true },
+        columns: { id: true, imageKey: true },
         where: and(eq(projects.id, id), eq(projects.userId, user.id)),
       });
-      if (!owned) return false;
+      if (!owned) return null;
       const yarnIds = await yarnIdsFor(tx, id);
       await syncReserved(tx, yarnIds, id);
       await tx.delete(projects).where(eq(projects.id, id));
-      return true;
+      return { imageKey: owned.imageKey };
     });
-    return found ? NextResponse.json({ ok: true }) : notFound();
+    if (!found) return notFound();
+    // Its photo goes too, once the delete is committed.
+    if (found.imageKey) await deleteObject(found.imageKey);
+    return NextResponse.json({ ok: true });
   } catch (err) {
     return serverError(err);
   }
@@ -103,6 +110,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const { fail } = await requireUser();
   if (fail) return fail;
   const { id } = await params;
+  if (!isId(id)) return notFound();
   try {
     const [project, yarns] = await Promise.all([getProject(id), getYarns()]);
     if (!project) return notFound();

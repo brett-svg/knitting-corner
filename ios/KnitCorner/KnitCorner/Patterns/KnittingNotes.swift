@@ -22,8 +22,12 @@ nonisolated struct KnittingNotes: Sendable {
         return URL.applicationSupportDirectory.appending(path: "KnittingNotes", directoryHint: .isDirectory)
     }
 
-    init(projectID: String, root: URL = KnittingNotes.root) {
-        folder = root.appending(path: PatternPDFCache.safeName(projectID), directoryHint: .isDirectory)
+    /// Per project and pattern: switching a project to another pattern doesn't put the old notes
+    /// on the new PDF.
+    init(projectID: String, patternID: String, root: URL = KnittingNotes.root) {
+        folder = root
+            .appending(path: PatternPDFCache.safeName(projectID), directoryHint: .isDirectory)
+            .appending(path: PatternPDFCache.safeName(patternID), directoryHint: .isDirectory)
     }
 
     static func removeAll() {

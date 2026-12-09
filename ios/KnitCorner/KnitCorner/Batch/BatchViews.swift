@@ -25,6 +25,7 @@ struct BatchListView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Button {
                     // With bins, ask where this haul is going; without, just start.
+                    guard !isCreating else { return }
                     if bins.isEmpty { Task { await create(bin: nil) } } else { isChoosingBin = true }
                 } label: {
                     HStack {
@@ -118,7 +119,10 @@ struct BatchSessionView: View {
     @State private var bins: [StorageLocationDTO] = []
 
     private var active: [BatchItemDTO] { items.filter { $0.status != .discarded } }
-    private var ready: [BatchItemDTO] { items.filter { $0.status == .extracted } }
+    /// Still to review: not discarded, not already in the stash.
+    private var reviewable: [BatchItemDTO] { active.filter { $0.status != .committed } }
+    /// Read and worth adding as they are. Ones the reader couldn't make out need a look first.
+    private var ready: [BatchItemDTO] { items.filter { $0.status == .extracted && $0.hasUsableLabel } }
     private var accepted: [BatchItemDTO] { items.filter { $0.status == .accepted } }
     private var isReadingAny: Bool { uploading > 0 || items.contains { $0.status.isReading } }
 
@@ -141,8 +145,9 @@ struct BatchSessionView: View {
         .task(id: batchID) {
             bins = ((try? await auth.api.bins()) ?? []).map { StorageLocationDTO(id: $0.id, name: $0.name) }
             await load()
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(isReadingAny ? 2.5 : 8))
+            // Quick while labels are being read, slow otherwise, and not at all once it's all in the stash.
+            while !Task.isCancelled, batch?.isCommitted != true {
+                try? await Task.sleep(for: .seconds(isReadingAny ? 2.5 : 20))
                 await load()
             }
         }
@@ -166,7 +171,11 @@ struct BatchSessionView: View {
             Button("OK") {}
         } message: {
             if let result {
-                Text("\(Plural.yarns(result.inserted)) added, \(Plural.yarns(result.merged)) merged into yarn you had.")
+                if result.skipped > 0 {
+                    Text("\(Plural.yarns(result.inserted)) added, \(Plural.yarns(result.merged)) merged into yarn you had. \(Plural.skeins(result.skipped)) couldn't be added: tap them to fill in what the label says.")
+                } else {
+                    Text("\(Plural.yarns(result.inserted)) added, \(Plural.yarns(result.merged)) merged into yarn you had.")
+                }
             }
         }
         .sensoryFeedback(.success, trigger: result != nil) { _, new in new }
@@ -210,7 +219,7 @@ struct BatchSessionView: View {
     }
 
     @ViewBuilder private var sameAsLast: some View {
-        if let last = active.last {
+        if let last = reviewable.last {
             Button {
                 Task { await update(last, BatchItemUpdate(incrementSkeins: 1)) }
             } label: {
@@ -237,12 +246,14 @@ struct BatchSessionView: View {
     private var itemsSection: some View {
         Section {
             ForEach(active) { item in
-                Button { if !item.status.isReading { editing = item } } label: {
+                Button { if !item.status.isReading && item.status != .committed { editing = item } } label: {
                     BatchItemRow(item: item)
                 }
                 .buttonStyle(.plain)
+                .disabled(item.status == .committed)
                 .swipeActions(edge: .leading) {
-                    if item.status == .extracted || item.status == .failed {
+                    // Only ones read well enough to add; the rest open for a look instead.
+                    if item.status == .extracted && item.hasUsableLabel {
                         Button("Accept", systemImage: "checkmark") {
                             Task { await update(item, BatchItemUpdate(status: "accepted")) }
                         }
@@ -250,7 +261,7 @@ struct BatchSessionView: View {
                     }
                 }
                 .swipeActions(edge: .trailing) {
-                    if batch?.isCommitted == false {
+                    if batch?.isCommitted == false, item.status != .committed {
                         Button("Discard", systemImage: "trash", role: .destructive) {
                             Task { await update(item, BatchItemUpdate(status: "discarded")) }
                         }
@@ -261,7 +272,7 @@ struct BatchSessionView: View {
             HStack {
                 SectionHeader("Skeins")
                 Spacer()
-                Text("\(accepted.count) of \(active.count) accepted")
+                Text("\(accepted.count) of \(reviewable.count) accepted")
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(Color.primary.opacity(0.75))
             }
@@ -342,6 +353,7 @@ struct BatchSessionView: View {
     }
 
     private func commit() async {
+        guard !isCommitting else { return }  // a second tap while the first is still going
         guard !accepted.isEmpty else {
             errorMessage = String(localized: "Accept at least one skein first: swipe right on it, or use Accept All Ready.")
             return
@@ -390,8 +402,11 @@ private struct BatchItemRow: View {
         var parts = [Plural.skeins(item.skeins)]
         switch item.status {
         case .accepted: parts.append(String(localized: "Accepted"))
+        case .committed: parts.append(String(localized: "Added to your stash"))
         case .failed: parts.append(item.error ?? String(localized: "Couldn't read it. Tap to fill in."))
-        case .extracted: parts.append(String(localized: "Ready to check"))
+        case .extracted:
+            parts.append(item.hasUsableLabel ? String(localized: "Ready to check")
+                                             : String(localized: "Couldn't read the name. Tap to fill in."))
         default: break
         }
         if let match = item.match, item.mergeIntoMatch {
@@ -404,6 +419,7 @@ private struct BatchItemRow: View {
         switch item.status {
         case .captured, .extracting: ProgressView()
         case .accepted: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityHidden(true)
+        case .committed: Image(systemName: "basket.fill").foregroundStyle(Brand.accent).accessibilityHidden(true)
         case .failed: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
         default: Image(systemName: "chevron.right").foregroundStyle(Color.primary.opacity(0.4)).accessibilityHidden(true)
         }
@@ -432,6 +448,7 @@ private struct BatchItemSheet: View {
         var d = item.label.map(LabelDraft.init) ?? LabelDraft()
         d.skeins = item.skeins
         d.locationID = item.locationId
+        d.notes = item.notes ?? ""
         _draft = State(initialValue: d)
         _merge = State(initialValue: item.mergeIntoMatch)
     }
@@ -492,7 +509,7 @@ private struct BatchItemSheet: View {
         defer { isSaving = false }
         do {
             var change = BatchItemUpdate(label: draft.label, skeins: draft.skeins, status: status,
-                                         locationId: draft.locationID)
+                                         locationId: draft.locationID, setsLocation: true, notes: draft.notes)
             if item.match != nil { change.mergeIntoMatch = merge }
             if retry { change = BatchItemUpdate(retry: true) }
             try await auth.api.updateBatchItem(item.id, in: batchID, change)

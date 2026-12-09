@@ -13,6 +13,10 @@ export async function storePhoto(
 ): Promise<{ key: string; fail: null } | { key: null; fail: NextResponse }> {
   if (!hasStorage())
     return { key: null, fail: NextResponse.json({ error: "File storage isn't configured" }, { status: 400 }) };
+  // Refuse an over-size upload before reading it into memory (the form adds a little overhead).
+  const length = Number(req.headers.get("content-length") ?? 0);
+  if (length > MAX + 64 * 1024)
+    return { key: null, fail: NextResponse.json({ error: "The photo must be under 10 MB" }, { status: 413 }) };
   let photo: File | null = null;
   try {
     const value = (await req.formData()).get("photo");

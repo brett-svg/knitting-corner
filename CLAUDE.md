@@ -86,5 +86,8 @@ First app for its developer: explain non-obvious Apple concepts briefly when int
   overlays) + row marker; stored locally by `KnittingNotes`, wiped on sign-out.
 - `.borderedProminent` keeps its label to one line, which the audit reports as "Text clipped" at large sizes.
   For big primary buttons, draw a capsule (`.buttonStyle(.plain)` + background) with wrapping text.
+- Errors: server errors become ntfy phone alerts (`lib/alerts.ts`, README "Error alerts"). App crashes: no SDK,
+  Apple's reports only. After each App Store release, and again a few days later, check Xcode Organizer →
+  Crashes (or App Store Connect) for the new version.
 - Text in grids or custom list rows: add `.fixedSize(horizontal: false, vertical: true)` if the audit reports "Text clipped".
   Prefer an `HStack` icon+text over `Label` in tight rows.

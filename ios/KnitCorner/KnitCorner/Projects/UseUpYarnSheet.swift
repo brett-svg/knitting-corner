@@ -17,14 +17,16 @@ struct UseUpYarnSheet: View {
         self.projectID = projectID
         self.yarns = yarns
         self.onDone = onDone
-        _used = State(initialValue: Dictionary(uniqueKeysWithValues: yarns.map { ($0.id, $0.skeins) }))
+        // Start at 0: the stash may hold more of a yarn than this project used, and taking too
+        // many would delete yarn that's still on the shelf (or on another project).
+        _used = State(initialValue: Dictionary(uniqueKeysWithValues: yarns.map { ($0.id, 0) }))
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Text("Take the skeins this project used out of your stash. Yarn you used up completely is removed; leftovers stay.")
+                    Text("How many skeins did this project use? They come out of your stash. Yarn you use up completely is removed; leftovers stay. You can do this once per project.")
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let errorMessage { Section { ErrorRow(message: errorMessage) } }
@@ -69,7 +71,10 @@ struct UseUpYarnSheet: View {
 
     private func save() async {
         let items = used.filter { $0.value > 0 }.map { (yarnID: $0.key, skeins: $0.value) }
-        guard !items.isEmpty else { dismiss(); return }
+        guard !items.isEmpty else {
+            errorMessage = String(localized: "Set how many skeins you used with the + buttons, or tap Not Now.")
+            return
+        }
         isSaving = true
         defer { isSaving = false }
         do {

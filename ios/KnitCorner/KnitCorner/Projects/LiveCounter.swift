@@ -18,20 +18,34 @@ enum LiveCounter {
         }
     }
 
-    static func start(projectID: String, name: String, rows: Int) {
-        guard isAvailable else { return }
+    /// Returns whether the counter is now on the Lock Screen.
+    @discardableResult
+    static func start(projectID: String, name: String, rows: Int) async -> Bool {
+        guard isAvailable else { return false }
+        for activity in Activity<RowCounterAttributes>.activities where activity.attributes.projectID != projectID {
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
+        if isShowing(projectID) {
+            update(projectID: projectID, rows: rows)
+            return true
+        }
+        do {
+            _ = try Activity.request(
+                attributes: RowCounterAttributes(projectID: projectID, projectName: name),
+                content: ActivityContent(state: .init(rows: rows), staleDate: nil),
+                pushType: nil)
+            return true
+        } catch {
+            logger.error("Couldn't start the Lock Screen counter: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+    }
+
+    /// A deleted project's counter.
+    static func end(projectID: String) {
         Task {
-            for activity in Activity<RowCounterAttributes>.activities where activity.attributes.projectID != projectID {
+            for activity in Activity<RowCounterAttributes>.activities where activity.attributes.projectID == projectID {
                 await activity.end(nil, dismissalPolicy: .immediate)
-            }
-            guard !isShowing(projectID) else { return update(projectID: projectID, rows: rows) }
-            do {
-                _ = try Activity.request(
-                    attributes: RowCounterAttributes(projectID: projectID, projectName: name),
-                    content: ActivityContent(state: .init(rows: rows), staleDate: nil),
-                    pushType: nil)
-            } catch {
-                logger.error("Couldn't start the Lock Screen counter: \(error.localizedDescription, privacy: .public)")
             }
         }
     }

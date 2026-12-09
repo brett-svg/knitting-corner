@@ -9,13 +9,18 @@ import { plural } from "@/lib/wording";
 export function UseUpYarn({ projectId, yarns }: { projectId: string; yarns: Yarn[] }) {
   const router = useRouter();
   const [used, setUsed] = useState<Record<string, number>>(
-    Object.fromEntries(yarns.map((y) => [y.id, y.skeins]))
+    // Start at 0: the stash may hold more than this project used.
+    Object.fromEntries(yarns.map((y) => [y.id, 0]))
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
   async function apply() {
+    if (!Object.values(used).some((n) => n > 0)) {
+      setError("Set how many skeins you used first.");
+      return;
+    }
     setBusy(true);
     setError(null);
     const res = await fetch(`/api/projects/${projectId}/use-yarn`, {

@@ -21,6 +21,15 @@ final class AuthModel {
 
     private(set) var phase: Phase = .restoring
 
+    /// Why the last sign-out happened. Data that lives only on this phone (pattern notes, unsent
+    /// row counts) is wiped when the person chooses to sign out, not when a session simply expires.
+    enum SignOutReason { case chose, expired }
+    private(set) var lastSignOutReason = SignOutReason.chose
+
+    /// True when the app opened with no connection and is running on what's saved on the phone.
+    /// The token is renewed (`renewIfOffline`) once the server can be reached.
+    private(set) var isOfflineSession = false
+
     /// The account when fully signed in, otherwise nil.
     var signedInUser: User? {
         if case .signedIn(let user) = phase { user } else { nil }
@@ -31,10 +40,17 @@ final class AuthModel {
     private var isRestoring = false
     private let logger = Logger(subsystem: "com.brettmeadors.KnitCorner", category: "Auth")
 
-    init(api: APIClient = APIClient(), tokens: TokenStore = KeychainTokenStore()) {
+    init(api: APIClient = APIClient(), tokens: TokenStore = KeychainTokenStore(),
+         lastUser: LastUserStore = LastUserStore()) {
         self.api = api
         self.tokens = tokens
+        self.lastUser = lastUser
+        // Load the saved token now, not only in restore(): Siri, Control Center and the Lock Screen
+        // can launch the app in the background, with no screen, and send a request straight away.
+        if api.token == nil, let saved = try? tokens.load() { api.token = saved }
     }
+
+    private let lastUser: LastUserStore
 
     /// Called at launch: if a token was saved, trade it for a fresh one. Tokens last 30 days,
     /// so opening the app at least that often keeps you signed in indefinitely.
@@ -69,13 +85,36 @@ final class AuthModel {
         } catch let error as APIError {
             switch error {
             case .network, .invalidResponse:
-                phase = .unreachable(message: error.localizedDescription)
+                // No connection: if this phone was signed in, carry on with what's saved on it.
+                if let user = lastUser.load() {
+                    isOfflineSession = true
+                    phase = .signedIn(user)
+                } else {
+                    phase = .unreachable(message: error.localizedDescription)
+                }
             default:
                 // Expired, revoked, or the account is gone: start over at sign-in.
-                discardSession()
+                discardSession(reason: .expired)
             }
         } catch {
-            discardSession()
+            discardSession(reason: .expired)
+        }
+    }
+
+    /// After an offline launch: renew the token once the server answers.
+    func renewIfOffline() async {
+        guard isOfflineSession, !isRestoring else { return }
+        isRestoring = true
+        defer { isRestoring = false }
+        do {
+            try accept(try await api.refresh())
+            isOfflineSession = false
+        } catch let error as APIError {
+            if case .network = error { return }  // still offline; try again later
+            if case .invalidResponse = error { return }
+            discardSession(reason: .expired)
+        } catch {
+            return
         }
     }
 
@@ -98,14 +137,19 @@ final class AuthModel {
     }
 
     func signOut() {
-        discardSession()
+        discardSession(reason: .chose)
     }
 
     /// Lets any screen report a 401 or 403 from its own request so the app can react.
     func handle(_ error: Error) {
         switch error as? APIError {
         case .unauthorized:
-            discardSession()
+            // Only a signed-in session can expire. While restoring (or already signed out) a 401
+            // is about that request alone, not a reason to throw the saved token away.
+            switch phase {
+            case .signedIn, .mustChangePassword: discardSession(reason: .expired)
+            default: break
+            }
         case .passwordChangeRequired:
             if case .signedIn(let user) = phase { phase = .mustChangePassword(user) }
         default:
@@ -117,6 +161,8 @@ final class AuthModel {
 
     private func accept(_ response: AuthResponse) throws {
         try store(response.token)
+        lastUser.save(response.user)
+        isOfflineSession = false
         phase = response.user.needsPasswordChange
             ? .mustChangePassword(response.user)
             : .signedIn(response.user)
@@ -127,7 +173,10 @@ final class AuthModel {
         api.token = token
     }
 
-    private func discardSession() {
+    private func discardSession(reason: SignOutReason) {
+        lastSignOutReason = reason
+        isOfflineSession = false
+        if reason == .chose { lastUser.clear() }
         api.token = nil
         do {
             try tokens.delete()
@@ -136,4 +185,21 @@ final class AuthModel {
         }
         phase = .signedOut
     }
+}
+
+/// The account last signed in on this phone (id and email), so the app can open with saved data
+/// when there's no connection at launch. Not a secret; the token stays in the Keychain.
+struct LastUserStore {
+    var defaults: UserDefaults = .standard
+    private let key = "lastSignedInUser"
+
+    func load() -> User? {
+        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(User.self, from: $0) }
+    }
+
+    func save(_ user: User) {
+        if let data = try? JSONEncoder().encode(user) { defaults.set(data, forKey: key) }
+    }
+
+    func clear() { defaults.removeObject(forKey: key) }
 }

@@ -27,7 +27,13 @@ nonisolated struct BatchItemDTO: Decodable, Identifiable, Equatable, Sendable {
     let match: Match?
     let mergeIntoMatch: Bool
     let locationId: String?
+    let notes: String?
     let error: String?
+
+    /// Enough read from the label to be worth adding: a brand, yarn name or colorway.
+    var hasUsableLabel: Bool {
+        [label?.brand, label?.productLine, label?.colorway].contains { !($0 ?? "").trimmingCharacters(in: .whitespaces).isEmpty }
+    }
 
     var name: YarnName {
         YarnName(brand: label?.brand ?? "", productLine: label?.productLine ?? "", colorway: label?.colorway ?? "")
@@ -47,7 +53,9 @@ nonisolated struct BatchDTO: Decodable, Identifiable, Equatable, Sendable {
     var skeins: Int { counts["skeins"] ?? 0 }
 }
 
-/// What can change on an item. Fields left nil aren't sent.
+/// What can change on an item. Fields left nil aren't sent, with two exceptions so that clearing
+/// works: every key of `label` is sent (null clears it), and so is `locationId` when
+/// `setsLocation` is true (null takes the item out of any bin).
 nonisolated struct BatchItemUpdate: Encodable, Sendable {
     var label: YarnLabel?
     var skeins: Int?
@@ -55,7 +63,44 @@ nonisolated struct BatchItemUpdate: Encodable, Sendable {
     var status: String?
     var mergeIntoMatch: Bool?
     var locationId: String?
+    var setsLocation = false
+    var notes: String?
     var retry: Bool?
+
+    private enum Keys: String, CodingKey {
+        case label, skeins, incrementSkeins, status, mergeIntoMatch, locationId, notes, retry
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        if let label { try c.encode(FullLabel(label: label), forKey: .label) }
+        try c.encodeIfPresent(skeins, forKey: .skeins)
+        try c.encodeIfPresent(incrementSkeins, forKey: .incrementSkeins)
+        try c.encodeIfPresent(status, forKey: .status)
+        try c.encodeIfPresent(mergeIntoMatch, forKey: .mergeIntoMatch)
+        if setsLocation { try c.encode(locationId, forKey: .locationId) } else { try c.encodeIfPresent(locationId, forKey: .locationId) }
+        try c.encodeIfPresent(notes, forKey: .notes)
+        try c.encodeIfPresent(retry, forKey: .retry)
+    }
+
+    /// A label with every key present: the server only changes the keys it's sent.
+    private struct FullLabel: Encodable {
+        let label: YarnLabel
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: YarnLabel.CodingKeys.self)
+            try c.encode(label.brand, forKey: .brand)
+            try c.encode(label.productLine, forKey: .productLine)
+            try c.encode(label.fiber, forKey: .fiber)
+            try c.encode(label.weightCategory, forKey: .weightCategory)
+            try c.encode(label.yardage, forKey: .yardage)
+            try c.encode(label.meters, forKey: .meters)
+            try c.encode(label.skeinWeightGrams, forKey: .skeinWeightGrams)
+            try c.encode(label.colorway, forKey: .colorway)
+            try c.encode(label.dyeLot, forKey: .dyeLot)
+            try c.encode(label.needleSize, forKey: .needleSize)
+            try c.encode(label.swatchHex, forKey: .swatchHex)
+        }
+    }
 }
 
 nonisolated struct BatchCommitResult: Decodable, Sendable {

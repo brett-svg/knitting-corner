@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 // A tap-to-count row counter for a project. Saves a moment after the last tap, so quick
 // tapping sends one request, not dozens. The app has the same counter.
@@ -8,28 +8,71 @@ export function RowCounter({ projectId, initial }: { projectId: string; initial:
   const [rows, setRows] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const saved = useRef(initial);
+  const latest = useRef(initial);
+  latest.current = rows;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Sends the count if it changed. keepalive lets it finish even as the page goes away.
+  const flush = useCallback(
+    async (keepalive = false) => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      const value = latest.current;
+      if (value === saved.current) return;
+      try {
+        const res = await fetch(`/api/projects/${projectId}`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ rowCount: value }),
+          keepalive,
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        saved.current = value;
+        setError(null);
+      } catch {
+        setError("Couldn't save the count. It'll try again on your next tap.");
+      }
+    },
+    [projectId]
+  );
+
+  // Save a moment after the last tap.
   useEffect(() => {
     if (rows === saved.current) return;
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(async () => {
-      const res = await fetch(`/api/projects/${projectId}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ rowCount: rows }),
-      });
-      if (res.ok) {
-        saved.current = rows;
-        setError(null);
-      } else {
-        setError("Couldn't save the count. It'll try again on your next tap.");
-      }
-    }, 700);
+    timer.current = setTimeout(() => void flush(), 700);
+  }, [rows, flush]);
+
+  // Leaving the page (a link, closing the tab) sends taps that haven't gone yet.
+  useEffect(() => {
+    const onHide = () => void flush(true);
+    window.addEventListener("pagehide", onHide);
     return () => {
-      if (timer.current) clearTimeout(timer.current);
+      window.removeEventListener("pagehide", onHide);
+      void flush(true);
     };
-  }, [rows, projectId]);
+  }, [flush]);
+
+  // Coming back to the tab: pick up counts made in the app meanwhile, unless this page has
+  // taps of its own still to send.
+  useEffect(() => {
+    async function refresh() {
+      if (document.visibilityState !== "visible" || latest.current !== saved.current) return;
+      try {
+        const res = await fetch(`/api/projects/${projectId}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const server = (await res.json())?.project?.rowCount;
+        if (typeof server === "number" && latest.current === saved.current) {
+          saved.current = server;
+          setRows(server);
+        }
+      } catch {
+        // Offline: keep what's shown.
+      }
+    }
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [projectId]);
 
   return (
     <section className="card flex flex-wrap items-center justify-between gap-4 p-6">

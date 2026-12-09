@@ -30,9 +30,14 @@ final class ProjectStore {
     var active: [ProjectDTO] { projects.filter { $0.status == .active } }
 
     func refresh(auth: AuthModel, counting: RowCounting? = nil) async {
+        let started = Date.now
         do {
             projects = try await auth.api.projects()
-            counting?.merge(projects)
+            // Counts only from a fresh list: the copy saved for offline use can be older than
+            // what this phone (or the website) has counted since.
+            if !auth.api.lastReplyWasSaved {
+                counting?.merge(projects, fetchedAt: started, isComplete: true)
+            }
             isOffline = auth.api.lastReplyWasSaved
             errorMessage = nil
         } catch {

@@ -7,6 +7,9 @@ enum StashSync {
     /// a change carries an older list and must not be applied over it (see `StashStore.refresh`).
     private(set) static var localChanges = 0
 
+    /// For changes made through the server that aren't applied on the phone directly (a move).
+    static func noteLocalChange() { localChanges += 1 }
+
     /// Updates existing yarns, inserts new ones, and deletes any the server no longer has.
     static func apply(_ yarns: [YarnDTO], to context: ModelContext) throws {
         let existing = try context.fetch(FetchDescriptor<StashYarn>())

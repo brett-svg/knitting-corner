@@ -73,7 +73,7 @@ export default async function ProjectDetailPage({
 
       <ProjectEditor project={project} />
 
-      {project.status === "Completed" && allocated.length > 0 && (
+      {project.status === "Completed" && allocated.length > 0 && !project.yarnUsed && (
         <UseUpYarn projectId={project.id} yarns={allocated} />
       )}
 

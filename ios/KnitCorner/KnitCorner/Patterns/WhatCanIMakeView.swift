@@ -22,6 +22,8 @@ struct WhatCanIMakeView: View {
     @State private var ravelry: [SuggestionDTO]?
     @State private var ravelryEnabled = true
     @State private var ravelryError: String?
+    /// A failed "Save to Patterns", shown above the results rather than instead of them.
+    @State private var saveError: String?
     @State private var saved: Set<Int> = []
     @State private var saving: Set<Int> = []
 
@@ -177,6 +179,9 @@ struct WhatCanIMakeView: View {
     @ViewBuilder private var ravelrySection: some View {
         if ravelryEnabled {
             Section {
+                if let saveError {
+                    ErrorRow(message: saveError)
+                }
                 if let ravelryError {
                     ErrorRow(message: ravelryError)
                 } else if let ravelry {
@@ -221,8 +226,11 @@ struct WhatCanIMakeView: View {
             guard !Task.isCancelled else { return }
             ravelryEnabled = response.enabled
             ravelry = response.suggestions
+            ravelryError = nil
         } catch is CancellationError {
         } catch {
+            // A search that was replaced by a newer one mustn't leave its error behind.
+            guard !Task.isCancelled else { return }
             ravelryError = error.localizedDescription
             auth.handle(error)
         }
@@ -234,9 +242,10 @@ struct WhatCanIMakeView: View {
         do {
             _ = try await auth.api.createPattern(suggestion.asPatternFields, pdf: nil, cover: nil)
             saved.insert(suggestion.id)
+            saveError = nil
             await loadLibrary()
         } catch {
-            ravelryError = error.localizedDescription
+            saveError = error.localizedDescription
             auth.handle(error)
         }
     }

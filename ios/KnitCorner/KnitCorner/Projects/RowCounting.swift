@@ -68,29 +68,64 @@ final class RowCounting {
 
     // MARK: Learning about projects
 
-    /// Takes in what the server says. A count still waiting to be sent wins over the server's,
-    /// which is older; otherwise the server's is the truth (it may have changed on the website).
-    func merge(_ projects: [ProjectDTO]) {
+    /// Takes in a fresh project list from the server. A count still waiting to be sent wins over
+    /// the server's, which is older; otherwise the server's is the truth (it may have changed on
+    /// the website). Projects missing from a complete list were deleted, so they're forgotten.
+    ///
+    /// - Parameter fetchedAt: when the request for this list started. A list requested before the
+    ///   last confirmed send may predate it, so its counts are ignored.
+    func merge(_ projects: [ProjectDTO], fetchedAt: Date = .now, isComplete: Bool = false) {
         var next = saved
+        let countsAreFresh = fetchedAt >= lastConfirmedSend
+        var changed: [(String, Int)] = []
         for project in projects {
             next.names[project.id] = project.name
-            if next.pending[project.id] == nil, let server = project.rowCount {
+            if countsAreFresh, next.pending[project.id] == nil, let server = project.rowCount,
+               next.counts[project.id] != server {
                 next.counts[project.id] = server
+                changed.append((project.id, server))
+            }
+        }
+        if isComplete {
+            let present = Set(projects.map(\.id))
+            for id in Set(next.names.keys).union(next.counts.keys).union(next.pending.keys) where !present.contains(id) {
+                Self.remove(id, from: &next)
             }
         }
         update(next)
+        for (id, rows) in changed { onChange?(id, rows) }
     }
 
-    /// Opening a project's counter makes it the one Siri and Control Center count.
+    /// Opening a project's counter makes it the one Siri and Control Center count. The count
+    /// shown is the server's unless this phone has one it hasn't sent yet.
     func select(_ projectID: String, name: String, server: Int?) {
         var next = saved
         next.currentProjectID = projectID
         next.names[projectID] = name
-        if next.counts[projectID] == nil { next.counts[projectID] = server ?? 0 }
+        if next.pending[projectID] == nil, let server { next.counts[projectID] = server }
+        if next.counts[projectID] == nil { next.counts[projectID] = 0 }
         update(next)
     }
 
+    /// A deleted project: stop counting it and stop trying to send its count.
+    func forget(_ projectID: String) {
+        var next = saved
+        Self.remove(projectID, from: &next)
+        unsentAfterTrying.remove(projectID)
+        update(next)
+    }
+
+    private static func remove(_ id: String, from saved: inout Saved) {
+        saved.names[id] = nil
+        saved.counts[id] = nil
+        saved.pending[id] = nil
+        if saved.currentProjectID == id { saved.currentProjectID = nil }
+    }
+
     // MARK: Counting
+
+    /// The server's limit.
+    static let maxRows = 100_000
 
     /// Adds (or with a negative `delta`, takes back) rows; never below 0.
     @discardableResult
@@ -100,7 +135,7 @@ final class RowCounting {
 
     @discardableResult
     func set(_ rows: Int, for projectID: String) -> Int {
-        let value = max(0, rows)
+        let value = min(Self.maxRows, max(0, rows))
         var next = saved
         next.counts[projectID] = value
         next.pending[projectID] = value
@@ -112,6 +147,14 @@ final class RowCounting {
 
     // MARK: Sending
 
+    /// Thrown by the sender when there's no session yet; the count stays queued.
+    struct NotSignedIn: Error {}
+
+    private var isSending = false
+    private var needsAnotherPass = false
+    /// When a send last succeeded: lists requested before this can't be trusted for counts.
+    private var lastConfirmedSend = Date.distantPast
+
     private func scheduleSend() {
         sendTask?.cancel()
         sendTask = Task { [delay] in
@@ -121,23 +164,60 @@ final class RowCounting {
         }
     }
 
-    /// Sends every queued count now. Ones that fail stay queued. Safe to call any time.
+    /// Sends every queued count. One pass at a time: a call while a pass is running asks for
+    /// another pass when it finishes, so a tap made mid-send is never left behind.
     func sendPending() async {
-        for (projectID, value) in saved.pending {
-            do {
-                try await send(value, projectID)
-                // Only clear it if no newer tap came in while this was on its way.
-                if saved.pending[projectID] == value {
-                    var next = saved
-                    next.pending[projectID] = nil
-                    update(next)
-                }
-                unsentAfterTrying.remove(projectID)
-            } catch {
-                unsentAfterTrying.insert(projectID)
-                logger.info("Row count for a project kept on the phone: \(error.localizedDescription, privacy: .public)")
-            }
+        if isSending {
+            needsAnotherPass = true
+            return
         }
+        isSending = true
+        defer { isSending = false }
+        repeat {
+            needsAnotherPass = false
+            for (projectID, value) in saved.pending {
+                do {
+                    try await send(value, projectID)
+                    lastConfirmedSend = .now
+                    if saved.pending[projectID] == value {
+                        var next = saved
+                        next.pending[projectID] = nil
+                        update(next)
+                    } else {
+                        needsAnotherPass = true  // a newer tap arrived while this one was sent
+                    }
+                    unsentAfterTrying.remove(projectID)
+                } catch let error as APIError where Self.isPermanent(error) {
+                    // The project is gone (or the count was refused): retrying can't help.
+                    logger.info("Dropped a row count the server won't take: \(error.localizedDescription, privacy: .public)")
+                    if case .server(404, _) = error { forget(projectID) } else {
+                        var next = saved
+                        next.pending[projectID] = nil
+                        update(next)
+                        unsentAfterTrying.remove(projectID)
+                    }
+                } catch {
+                    unsentAfterTrying.insert(projectID)
+                    logger.info("Row count kept on the phone: \(error.localizedDescription, privacy: .public)")
+                }
+            }
+        } while needsAnotherPass && !saved.pending.isEmpty
+    }
+
+    /// Like sendPending, but gives up waiting after `limit` (the count stays queued). For Siri
+    /// and the Lock Screen, which only allow a short time.
+    func sendPending(within limit: Duration) async {
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await self.sendPending() }
+            group.addTask { try? await Task.sleep(for: limit) }
+            await group.next()
+            group.cancelAll()
+        }
+    }
+
+    private static func isPermanent(_ error: APIError) -> Bool {
+        if case .server(let status, _) = error { return status == 404 || status == 400 }
+        return false
     }
 
     /// Forgets everything (sign-out).

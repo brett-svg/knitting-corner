@@ -150,6 +150,16 @@ returns the label unchanged with `matchedBy: "none"`.
 - Projects: `PATCH` with `status: "Completed"` accepts `finishedOn` ("YYYY-MM-DD", the phone's own
   day); leaving Completed clears the finish date.
 
+### Error alerts
+
+Unexpected server errors send a phone notification through [ntfy](https://ntfy.sh) when `NTFY_TOPIC` is
+set (`lib/alerts.ts`). Both `serverError` in `lib/api.ts` and Next's `onRequestError` (`instrumentation.ts`)
+send them. Each alert says only where it happened (the route's file pattern) and what kind of error it was,
+never the message or request details, because anyone who knows the topic name can read it. Use a long
+random topic name and subscribe to it in the ntfy app. There's at most one alert per route and error kind
+every 15 minutes. Details are in the Railway logs. iPhone app crashes come from Apple instead: Xcode's
+Organizer → Crashes, or App Store Connect.
+
 ### Invite-only sign-up
 
 Sign-up always needs one of: an email in `ALLOWED_EMAILS`, an email in the `allowed_emails`

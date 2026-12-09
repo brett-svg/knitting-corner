@@ -209,7 +209,7 @@ struct ProjectDetailView: View {
                         Task { await removeYarn(yarn, from: project) }
                     }
             }
-            if project.status == .completed && !yarns.isEmpty {
+            if project.status == .completed && !yarns.isEmpty && project.yarnUsed != true {
                 Button("Take Used Yarn Out of Stash…", systemImage: "basket") { isUsingUpYarn = true }
             }
             Button("Add Yarn from Stash", systemImage: "plus.circle") { isAddingYarn = true }
@@ -290,7 +290,8 @@ struct ProjectDetailView: View {
                     try await auth.api.updateProject(id: project.id, patch)
                 }
                 // Just finished, with yarn on it: offer to take what was used out of the stash.
-                if status == .completed, actionError == nil, !(detail?.yarns.isEmpty ?? true) {
+                if status == .completed, actionError == nil, !(detail?.yarns.isEmpty ?? true),
+                   detail?.project.yarnUsed != true {
                     isUsingUpYarn = true
                 }
             }
@@ -321,6 +322,8 @@ struct ProjectDetailView: View {
         do {
             try await auth.api.deleteProject(id: project.id)
             store.remove(id: project.id)
+            counting.forget(project.id)
+            LiveCounter.end(projectID: project.id)
             await StashStore().refresh(api: auth.api, context: context, auth: auth)
             dismiss()
         } catch {

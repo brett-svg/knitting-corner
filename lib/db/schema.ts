@@ -139,6 +139,8 @@ export const projects = pgTable("projects", {
   finishedAt: date("finished_at"),
   // The row counter on the project page and in the app.
   rowCount: integer("row_count").notNull().default(0),
+  // Set when the project's used yarn was taken out of the stash, so it can't happen twice.
+  yarnUsedAt: timestamp("yarn_used_at", { withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

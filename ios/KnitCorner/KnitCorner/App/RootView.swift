@@ -34,23 +34,50 @@ struct RootView: View {
             }
         }
         .task { await auth.restore() }
-        // Counts made with no signal go out when the app comes back.
+        // Coming back: renew an offline session, then send counts made with no signal.
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active, counting.hasUnsent { Task { await counting.sendPending() } }
+            guard phase == .active else { return }
+            Task {
+                await auth.renewIfOffline()
+                if counting.hasUnsent { await counting.sendPending() }
+            }
         }
         .onChange(of: auth.phase) { _, phase in
-            // Nothing of the previous account stays on the phone after sign-out.
-            if phase == .signedOut {
+            switch phase {
+            case .signedOut:
+                // Copies of server data go at any sign-out.
                 try? StashSync.wipe(context)
                 ImageSession.shared.configuration.urlCache?.removeAllCachedResponses()
                 PatternPDFCache.removeAll()
                 OfflineResponses.shared.removeAll()
-                counting.reset()
                 LiveCounter.stop()
-                KnittingNotes.removeAll()
                 URLCache.shared.removeAllCachedResponses()
                 BinLabelsFile.remove()
+                // What exists only on this phone (notes, unsent counts) goes only when the person
+                // chose to sign out; after an expired session they'll want it back.
+                if auth.lastSignOutReason == .chose { wipePhoneOnlyData() }
+            case .signedIn(let user), .mustChangePassword(let user):
+                // A different account on this phone: the previous one's notes and counts go.
+                if let owner = PhoneDataOwner.id, owner != user.id { wipePhoneOnlyData() }
+                PhoneDataOwner.id = user.id
+                if counting.hasUnsent { Task { await counting.sendPending() } }
+            default:
+                break
             }
         }
+    }
+
+    private func wipePhoneOnlyData() {
+        counting.reset()
+        KnittingNotes.removeAll()
+        PhoneDataOwner.id = nil
+    }
+}
+
+/// Which account the phone-only data (pattern notes, unsent counts) belongs to.
+enum PhoneDataOwner {
+    static var id: String? {
+        get { UserDefaults.standard.string(forKey: "phoneDataOwner") }
+        set { UserDefaults.standard.set(newValue, forKey: "phoneDataOwner") }
     }
 }
